@@ -1,0 +1,8 @@
+{
+  "name": "elportaldecafayate-panel",
+  "private": true,
+  "description": "API del portal de El Portal de Cafayate (CPN²)",
+  "dependencies": {
+    "worker-mailer": "^1.3.1"
+  }
+}
