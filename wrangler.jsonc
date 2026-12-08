@@ -1,0 +1,12 @@
+{
+  // API de El Portal de Cafayate (CPN²). Workers Builds la publica sola en cada push a main.
+  "name": "portal-api",
+  "main": "api/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "routes": [
+    { "pattern": "api.elportaldecafayate.com.ar", "custom_domain": true }
+  ]
+  // Secret (no va en el repo): DATABASE_URL  ->  Cloudflare > portal-api > Settings > Variables and secrets
+}
