@@ -1,0 +1,134 @@
+// API · El Portal de Cafayate (CPN²)
+// Cloudflare Worker. Secrets: DATABASE_URL (Neon), opcional ANTHROPIC_API_KEY.
+// Toda la lógica de usuarios vive en Neon (funciones auth_*); acá sólo se valida, se llama y se responde.
+
+const ORIGENES = ['https://elportaldecafayate.com.ar', 'https://www.elportaldecafayate.com.ar',
+  'http://localhost:8080', 'http://127.0.0.1:8080'];
+
+// --- Neon por HTTP (sin dependencias) ---
+async function sql(env, query, params = []) {
+  const host = new URL(env.DATABASE_URL.replace(/^postgres(ql)?:/, 'https:')).hostname;
+  const r = await fetch(`https://${host}/sql`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Neon-Connection-String': env.DATABASE_URL },
+    body: JSON.stringify({ query, params }),
+  });
+  if (!r.ok) throw new Error(`DB ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  return (await r.json()).rows;
+}
+const json1 = v => (typeof v === 'string' ? JSON.parse(v) : v);
+async function fn(env, query, params) {             // función que devuelve un único jsonb
+  const rows = await sql(env, query, params);
+  return rows.length ? json1(Object.values(rows[0])[0]) : null;
+}
+
+// --- utilidades HTTP ---
+function cors(req) {
+  const o = req.headers.get('Origin');
+  return {
+    'Access-Control-Allow-Origin': ORIGENES.includes(o) ? o : ORIGENES[0],
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Max-Age': '86400', 'Vary': 'Origin',
+  };
+}
+const resp = (req, body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors(req) } });
+const token = req => (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+const dniOk = d => /^[0-9]{7,8}$/.test(String(d || ''));
+async function body(req) { try { return await req.json(); } catch { return {}; } }
+
+async function usuario(req, env) {
+  const t = token(req);
+  if (!/^[0-9a-f]{64}$/.test(t)) return null;
+  return fn(env, 'SELECT auth_sesion($1)', [t]);
+}
+
+// --- mail de recuperación (Cloudflare Email Sending / binding EMAIL; si no está, queda registrado en logs) ---
+async function enviarCodigo(env, para, nombre, codigo) {
+  const asunto = 'Código para recuperar tu acceso · El Portal de Cafayate';
+  const texto = `Hola ${nombre},\n\nTu código es ${codigo}. Vence en 15 minutos.\n` +
+    `Si no lo pediste, ignorá este mensaje.\n\nSoporte CPN² · WhatsApp +54 3838 473620`;
+  if (env.EMAIL && env.EMAIL.send) {
+    await env.EMAIL.send({ to: para, from: env.MAIL_FROM || 'no-responder@elportaldecafayate.com.ar', subject: asunto, text: texto });
+    return true;
+  }
+  console.log('EMAIL no configurado; no se envió el código a', para);
+  return false;
+}
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
+    const url = new URL(req.url), p = url.pathname;
+    const ip = req.headers.get('CF-Connecting-IP'), ua = (req.headers.get('User-Agent') || '').slice(0, 200);
+    try {
+      if (p === '/api/status') return resp(req, { ok: true, ia: !!env.ANTHROPIC_API_KEY, mail: !!(env.EMAIL && env.EMAIL.send) });
+
+      // ---------- autenticación ----------
+      if (p === '/api/auth/login' && req.method === 'POST') {
+        const b = await body(req);
+        if (!dniOk(b.dni) || !b.password) return resp(req, { ok: false, error: 'DNI o contraseña incorrectos' });
+        return resp(req, await fn(env, 'SELECT auth_login($1,$2,$3,$4)', [String(b.dni), String(b.password), ip, ua]));
+      }
+      if (p === '/api/auth/cambiar-pass' && req.method === 'POST') {
+        const b = await body(req);
+        return resp(req, await fn(env, 'SELECT auth_cambiar_pass($1,$2,$3)', [token(req), String(b.actual || ''), String(b.nueva || '')]));
+      }
+      if (p === '/api/auth/recuperar' && req.method === 'POST') {
+        const b = await body(req);
+        if (!dniOk(b.dni)) return resp(req, { ok: true });
+        const r = await fn(env, 'SELECT auth_recuperar_pedir($1)', [String(b.dni)]);
+        if (r && r.enviar) {
+          const enviado = await enviarCodigo(env, r.email, r.nombre, r.codigo);
+          return resp(req, { ok: true, email_mascara: r.email_mascara, enviado });   // el código NUNCA sale al navegador
+        }
+        return resp(req, { ok: true });
+      }
+      if (p === '/api/auth/recuperar/confirmar' && req.method === 'POST') {
+        const b = await body(req);
+        if (!dniOk(b.dni)) return resp(req, { ok: false, error: 'Código inválido o vencido' });
+        return resp(req, await fn(env, 'SELECT auth_recuperar_confirmar($1,$2,$3)', [String(b.dni), String(b.codigo || ''), String(b.nueva || '')]));
+      }
+      if (p === '/api/auth/logout' && req.method === 'POST') {
+        if (token(req)) await sql(env, 'SELECT auth_logout($1)', [token(req)]);
+        return resp(req, { ok: true });
+      }
+
+      // ---------- de acá en adelante, con sesión ----------
+      const u = await usuario(req, env);
+      if (!u) return resp(req, { ok: false, error: 'Sesión vencida' }, 401);
+      if (u.debe_cambiar_pass) return resp(req, { ok: false, error: 'Tenés que cambiar la contraseña', cambiar: true }, 403);
+
+      if (p === '/api/me') return resp(req, { ok: true, usuario: u });
+
+      if (p === '/api/data' && req.method === 'GET') {
+        if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
+        const anio = +url.searchParams.get('anio') || 2026, mes = +url.searchParams.get('mes') || 9;
+        return resp(req, await fn(env, 'SELECT api_datos($1,$2)', [anio, mes]));
+      }
+
+      if (p === '/api/chat' && req.method === 'POST') {
+        if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
+        if (!env.ANTHROPIC_API_KEY) return resp(req, { error: 'IA no configurada' }, 404);
+        const q = String((await body(req)).q || '').slice(0, 2000);
+        const d = await fn(env, 'SELECT api_datos(2026, 9)', []);
+        const system = 'Sos el asistente financiero de CPN² Estudio Contable para el cliente El Portal de Cafayate ' +
+          '(estación de servicio y refishop). Respondé en español rioplatense, breve y claro, usando SOLO estos datos ' +
+          '(importes en pesos; octubre a diciembre son proyecciones). Si no está en los datos, decilo y sugerí consultar al estudio.\n\n' +
+          JSON.stringify({ cash_flow_septiembre: d.cf, conceptos_mensuales: d.cat });
+        const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+          headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+          body: JSON.stringify({ model: env.MODELO || 'claude-sonnet-5-5', max_tokens: 800, system, messages: [{ role: 'user', content: q }] }) });
+        const out = await r.json();
+        if (!r.ok) return resp(req, { error: 'IA no disponible' }, 502);
+        return resp(req, { a: (out.content || []).map(b => b.text || '').join('') });
+      }
+
+      return resp(req, { ok: false, error: 'No encontrado' }, 404);
+    } catch (e) {
+      console.error(e);
+      return resp(req, { ok: false, error: 'Error del servidor. Probá de nuevo en un momento.' }, 500);
+    }
+  },
+};
