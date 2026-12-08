@@ -4,9 +4,10 @@
   "main": "api/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "keep_vars": true,
   "observability": { "enabled": true },
   "routes": [
     { "pattern": "api.elportaldecafayate.com.ar", "custom_domain": true }
   ]
-  // Secret (no va en el repo): DATABASE_URL  ->  Cloudflare > portal-api > Settings > Variables and secrets
+  // Secret (no va en el repo): DATABASE_URL  ->  Cloudflare > portal-api > Settings > Variables and secrets (tipo Secret)
 }
