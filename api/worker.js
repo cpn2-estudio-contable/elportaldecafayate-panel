@@ -1,3 +1,4 @@
+import { WorkerMailer } from 'worker-mailer';
 // API · El Portal de Cafayate (CPN²)
 // Cloudflare Worker. Secrets: DATABASE_URL (Neon), opcional ANTHROPIC_API_KEY.
 // Toda la lógica de usuarios vive en Neon (funciones auth_*); acá sólo se valida, se llama y se responde.
@@ -44,17 +45,32 @@ async function usuario(req, env) {
   return fn(env, 'SELECT auth_sesion($1)', [t]);
 }
 
-// --- mail de recuperación (Cloudflare Email Sending / binding EMAIL; si no está, queda registrado en logs) ---
+// --- mail de recuperación: sale desde la cuenta de Google Workspace del estudio (SMTP de Gmail) ---
+// Secrets: SMTP_USER (admin@cpn2estudiocontable.com.ar) y SMTP_PASS (contraseña de aplicación de Google)
 async function enviarCodigo(env, para, nombre, codigo) {
+  if (!env.SMTP_USER || !env.SMTP_PASS) { console.log('SMTP no configurado; no se envió el código'); return false; }
   const asunto = 'Código para recuperar tu acceso · El Portal de Cafayate';
-  const texto = `Hola ${nombre},\n\nTu código es ${codigo}. Vence en 15 minutos.\n` +
-    `Si no lo pediste, ignorá este mensaje.\n\nSoporte CPN² · WhatsApp +54 3838 473620`;
-  if (env.EMAIL && env.EMAIL.send) {
-    await env.EMAIL.send({ to: para, from: env.MAIL_FROM || 'no-responder@elportaldecafayate.com.ar', subject: asunto, text: texto });
+  const texto = `Hola ${nombre},\n\nTu código para recuperar el acceso al portal es: ${codigo}\n` +
+    `Vence en 15 minutos. Si no lo pediste, ignorá este mensaje.\n\n` +
+    `Soporte CPN² Estudio Contable · WhatsApp +54 3838 473620 · ${env.SMTP_USER}`;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:460px;color:#111322">
+    <p style="color:#7a7f8c;font-size:12px;margin:0 0 6px">El Portal de Cafayate · Estación · Refishop</p>
+    <h2 style="margin:0 0 12px;font-size:18px">Hola ${nombre},</h2>
+    <p>Tu código para recuperar el acceso al portal es:</p>
+    <p style="font-size:30px;font-weight:700;letter-spacing:6px;background:#f1f0ff;color:#5b4ee6;padding:12px 16px;border-radius:10px;text-align:center">${codigo}</p>
+    <p style="color:#7a7f8c;font-size:13px">Vence en 15 minutos. Si no lo pediste, ignorá este mensaje.</p>
+    <hr style="border:0;border-top:1px solid #e8e9ee;margin:18px 0">
+    <p style="font-size:12px;color:#7a7f8c">Soporte CPN² Estudio Contable · Chaile Pablo Nahuel<br>WhatsApp +54 3838 473620 · ${env.SMTP_USER}</p></div>`;
+  try {
+    const mailer = await WorkerMailer.connect({
+      host: env.SMTP_HOST || 'smtp.gmail.com', port: 465, secure: true,
+      credentials: { username: env.SMTP_USER, password: env.SMTP_PASS }, authType: 'plain',
+    });
+    await mailer.send({ from: { name: 'CPN² Estudio Contable', email: env.SMTP_USER }, to: { name: nombre, email: para },
+      subject: asunto, text: texto, html });
+    await mailer.close();
     return true;
-  }
-  console.log('EMAIL no configurado; no se envió el código a', para);
-  return false;
+  } catch (e) { console.error('Error enviando mail', e && e.message); return false; }
 }
 
 export default {
@@ -63,7 +79,7 @@ export default {
     const url = new URL(req.url), p = url.pathname;
     const ip = req.headers.get('CF-Connecting-IP'), ua = (req.headers.get('User-Agent') || '').slice(0, 200);
     try {
-      if (p === '/api/status') return resp(req, { ok: true, ia: !!env.ANTHROPIC_API_KEY, mail: !!(env.EMAIL && env.EMAIL.send) });
+      if (p === '/api/status') return resp(req, { ok: true, ia: !!env.ANTHROPIC_API_KEY, mail: !!(env.SMTP_USER && env.SMTP_PASS) });
 
       // ---------- autenticación ----------
       if (p === '/api/auth/login' && req.method === 'POST') {
