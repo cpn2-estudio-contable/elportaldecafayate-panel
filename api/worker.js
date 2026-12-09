@@ -1,6 +1,6 @@
 import { WorkerMailer } from 'worker-mailer';
 // API · El Portal de Cafayate (CPN²)
-// Cloudflare Worker. Secrets: DATABASE_URL (Neon), opcional ANTHROPIC_API_KEY.
+// Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), opcional ANTHROPIC_API_KEY.
 // Toda la lógica de usuarios vive en Neon (funciones auth_*); acá sólo se valida, se llama y se responde.
 
 const ORIGENES = ['https://elportaldecafayate.com.ar', 'https://www.elportaldecafayate.com.ar',
@@ -47,18 +47,24 @@ async function usuario(req, env) {
 
 // --- mail de recuperación: sale desde la cuenta de Google Workspace del estudio (SMTP de Gmail) ---
 // Secrets: SMTP_USER (admin@cpn2estudiocontable.com.ar) y SMTP_PASS (contraseña de aplicación de Google)
-async function enviarCodigo(env, para, nombre, codigo) {
-  if (!env.SMTP_USER || !env.SMTP_PASS) { console.log('SMTP no configurado; no se envió el código'); return false; }
-  const asunto = 'Código para recuperar tu acceso · El Portal de Cafayate';
-  const texto = `Hola ${nombre},\n\nTu código para recuperar el acceso al portal es: ${codigo}\n` +
-    `Vence en 15 minutos. Si no lo pediste, ignorá este mensaje.\n\n` +
+const mailOn = env => !!(env.SMTP_USER && env.SMTP_PASS);
+const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function enviarCodigo(env, para, nombre, codigo, tipo = 'recuperar') {
+  if (!mailOn(env)) { console.log('SMTP no configurado; no se envió el código'); return false; }
+  nombre = esc(nombre);
+  const verif = tipo === 'verificar';
+  const asunto = verif ? 'Confirmá tu mail · El Portal de Cafayate' : 'Código para recuperar tu acceso · El Portal de Cafayate';
+  const frase = verif ? 'Tu código para confirmar este mail en el portal es:' : 'Tu código para recuperar el acceso al portal es:';
+  const vence = verif ? 'Vence en 30 minutos.' : 'Vence en 15 minutos.';
+  const texto = `Hola ${nombre},\n\n${frase} ${codigo}\n` +
+    `${vence} Si no lo pediste, ignorá este mensaje.\n\n` +
     `Soporte CPN² Estudio Contable · WhatsApp +54 3838 473620 · ${env.SMTP_USER}`;
   const html = `<div style="font-family:Arial,sans-serif;max-width:460px;color:#111322">
     <p style="color:#7a7f8c;font-size:12px;margin:0 0 6px">El Portal de Cafayate · Estación · Refishop</p>
     <h2 style="margin:0 0 12px;font-size:18px">Hola ${nombre},</h2>
-    <p>Tu código para recuperar el acceso al portal es:</p>
+    <p>${frase}</p>
     <p style="font-size:30px;font-weight:700;letter-spacing:6px;background:#f1f0ff;color:#5b4ee6;padding:12px 16px;border-radius:10px;text-align:center">${codigo}</p>
-    <p style="color:#7a7f8c;font-size:13px">Vence en 15 minutos. Si no lo pediste, ignorá este mensaje.</p>
+    <p style="color:#7a7f8c;font-size:13px">${vence} Si no lo pediste, ignorá este mensaje.</p>
     <hr style="border:0;border-top:1px solid #e8e9ee;margin:18px 0">
     <p style="font-size:12px;color:#7a7f8c">Soporte CPN² Estudio Contable · Chaile Pablo Nahuel<br>WhatsApp +54 3838 473620 · ${env.SMTP_USER}</p></div>`;
   try {
@@ -85,7 +91,9 @@ export default {
       if (p === '/api/auth/login' && req.method === 'POST') {
         const b = await body(req);
         if (!dniOk(b.dni) || !b.password) return resp(req, { ok: false, error: 'DNI o contraseña incorrectos' });
-        return resp(req, await fn(env, 'SELECT auth_login($1,$2,$3,$4)', [String(b.dni), String(b.password), ip, ua]));
+        const r = await fn(env, 'SELECT auth_login($1,$2,$3,$4)', [String(b.dni), String(b.password), ip, ua]);
+        if (r && r.ok && !mailOn(env)) r.debe_verificar_mail = false;   // sin correo configurado no se exige el mail
+        return resp(req, r);
       }
       if (p === '/api/auth/cambiar-pass' && req.method === 'POST') {
         const b = await body(req);
@@ -106,6 +114,18 @@ export default {
         if (!dniOk(b.dni)) return resp(req, { ok: false, error: 'Código inválido o vencido' });
         return resp(req, await fn(env, 'SELECT auth_recuperar_confirmar($1,$2,$3)', [String(b.dni), String(b.codigo || ''), String(b.nueva || '')]));
       }
+      // registrar mail: se manda un código al mail y recién queda validado al confirmarlo
+      if (p === '/api/auth/mail/registrar' && req.method === 'POST') {
+        if (!mailOn(env)) return resp(req, { ok: false, error: 'El envío de mails todavía no está activo. Consultá al estudio.' });
+        const r = await fn(env, 'SELECT auth_mail_registrar($1,$2)', [token(req), String((await body(req)).email || '')]);
+        if (!r || !r.ok) return resp(req, r || { ok: false, error: 'Sesión vencida' });
+        const enviado = await enviarCodigo(env, r.email, r.nombre, r.codigo, 'verificar');
+        if (!enviado) return resp(req, { ok: false, error: 'No pudimos enviar el mail. Revisá que esté bien escrito o probá en un rato.' });
+        return resp(req, { ok: true, email: r.email });                         // el código NUNCA sale al navegador
+      }
+      if (p === '/api/auth/mail/confirmar' && req.method === 'POST') {
+        return resp(req, await fn(env, 'SELECT auth_mail_confirmar($1,$2)', [token(req), String((await body(req)).codigo || '')]));
+      }
       if (p === '/api/auth/logout' && req.method === 'POST') {
         if (token(req)) await sql(env, 'SELECT auth_logout($1)', [token(req)]);
         return resp(req, { ok: true });
@@ -115,6 +135,8 @@ export default {
       const u = await usuario(req, env);
       if (!u) return resp(req, { ok: false, error: 'Sesión vencida' }, 401);
       if (u.debe_cambiar_pass) return resp(req, { ok: false, error: 'Tenés que cambiar la contraseña', cambiar: true }, 403);
+      if (u.debe_verificar_mail && mailOn(env))
+        return resp(req, { ok: false, error: 'Tenés que registrar y confirmar tu mail', verificar_mail: true }, 403);
 
       if (p === '/api/me') return resp(req, { ok: true, usuario: u });
 
