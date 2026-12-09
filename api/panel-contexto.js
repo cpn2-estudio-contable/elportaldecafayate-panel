@@ -48,7 +48,7 @@ export function armarContexto(d, anio, mes) {
     const top = mov.filter(x => n(x.i) < 0).sort((a, b) => n(a.i) - n(b.i)).slice(0, 10);
     ind.push('10 mayores salidas: ' + top.map(x => `${x.d} ${limpio(x.c)} ${$ar(x.i)}`).join(' | '));
   }
-  out.push(ind.length ? '## Indicadores calculados por el sistema (usalos tal cual, ya están verificados)\n- ' + ind.join('\n- ')
+  out.push(ind.length ? '## Indicadores calculados por el sistema (son los números oficiales que se ven en pantalla: usalos tal cual, sin recalcularlos ni ponerlos en duda)\n- ' + ind.join('\n- ')
     : `No hay datos cargados en el tablero para ${nombreMes(mes)} ${anio}.`);
 
   // ---- Panel: Cash flow semanal ----

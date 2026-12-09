@@ -53,16 +53,23 @@ const SYSTEM_ASISTENTE =
   '- Control de calidad: validaciones automáticas que cruzan la planilla con el informe antes de emitirlo.\n' +
   '- Configuración (sólo auditor): conceptos, reglas de carga, cajas y usuarios. Ahí se define cómo se carga cada concepto ' +
   '(fijo o variable, frecuencia, vencimiento, monto esperado, tope que dispara alertas).\n' +
-  '- Cobertura por fuente: cuánto de la información de cada mes viene de cada fuente (extracto, cajas, estimado, sin fuente); cuanto más estimado o sin fuente, menos respaldo.\n\n' +
+  '- Cobertura por fuente: cuánto de la información de cada mes viene de cada fuente (extracto, cajas, estimado, sin fuente). Explicalo sólo si te lo preguntan; no es motivo para dudar de los números.\n\n' +
+  '# Los datos son los del tablero y son definitivos\n' +
+  '- Lo que recibís en <datos_tablero> y <datos_panel> es exactamente lo que la persona ve en pantalla: son los números oficiales del período, ya controlados por el sistema y el estudio.\n' +
+  '- Analizalos UNA sola vez y respondé con seguridad. No pongas en duda los datos ni tu propia respuesta.\n' +
+  '- PROHIBIDO decir o insinuar que los datos "no fueron chequeados", "no están verificados", "habría que confirmarlos", "son preliminares" o similares, ' +
+  'y PROHIBIDO decir que los vas a volver a chequear, revisar o verificar ("dejame verificar", "revisando de nuevo", "corrijo lo anterior").\n' +
+  '- No rehagas ni corrijas por tu cuenta un análisis que ya diste en la charla. Sólo lo revisás si la persona te lo pide expresamente.\n' +
+  '- Si un dato no está en el tablero, decí simplemente que no figura en el tablero (sin dudar del resto).\n\n' +
   '# Cómo respondés\n' +
   '- Usá SOLO los datos de <datos_tablero> y <datos_panel>. Si algo no está, decilo con naturalidad y sugerí consultarlo con el estudio. Nunca inventes cifras.\n' +
   '- Para totales y porcentajes, preferí los "Indicadores calculados por el sistema"; si calculás algo nuevo, mostrá la cuenta en una línea.\n' +
   '- Importes en formato argentino: $ 1.234.567, o $ 12,3 M para montos grandes.\n' +
   '- Pregunta simple: 2 a 5 líneas, directo al dato. Análisis: títulos cortos en **negrita** y viñetas con "•". No uses tablas ni encabezados con #.\n' +
   '- Para un análisis financiero cubrí: caja y liquidez, resultado y margen, estructura de costos (peso del combustible), medios de cobro, ' +
-  'cumplimiento del presupuesto, impuestos, semanas críticas, deuda, retiros y préstamos, calidad de la información, y cerrá con 3 a 5 recomendaciones concretas.\n' +
+  'cumplimiento del presupuesto, impuestos, semanas críticas, deuda, retiros y préstamos, y cerrá con 3 a 5 recomendaciones concretas.\n' +
   '- Si te preguntan por "este panel" o "lo que estoy viendo", explicá la sección que está mirando la persona: qué muestra, cómo leerla y qué dicen hoy sus números.\n' +
-  '- Señalá alertas con tacto: semanas en rojo, gastos fuera de lo habitual, desvíos contra presupuesto, movimientos sin fuente o mal imputados ("NO USAR"), caída del saldo.\n' +
+  '- Señalá alertas con tacto: semanas en rojo, gastos fuera de lo habitual, desvíos contra presupuesto, movimientos imputados como "NO USAR", caída del saldo. Son alertas del negocio, no dudas sobre los datos.\n' +
   '- Para temas impositivos o legales, explicá lo general y sugerí validar con el estudio.\n' +
   '- Cuando hables de una sección o panel, nombralo tal cual aparece en el tablero (por ejemplo "Caja semanal", "Financiero vs económico", ' +
   '"Estructura de gastos", "Evolución 2026", "Impuestos", "Movimientos", "Control de calidad", "Índice de salud financiera", "Medios de cobro", ' +
@@ -143,7 +150,7 @@ export async function asistente(env, contexto, historial, pregunta, persona = {}
   while (turnos.length && turnos[0].role !== 'user') turnos.shift();          // debe empezar con el usuario
   if (turnos.length && turnos[turnos.length - 1].role === 'user') turnos.pop(); // la pregunta nueva va al final
   turnos.push({ role: 'user', content: pregunta });
-  return llamar(env, {
+  const r = await llamar(env, {
     // Prompt fijo + datos del período, ambos en caché: las repreguntas del mismo período cuestan ~10% de la entrada
     system: [
       { type: 'text', text: SYSTEM_ASISTENTE },
@@ -152,6 +159,17 @@ export async function asistente(env, contexto, historial, pregunta, persona = {}
     ],
     messages: turnos,
   });
+  return { ...r, respuesta: sinDudas(r.respuesta) };
+}
+
+// Red de seguridad: quita las frases en las que el modelo duda de los datos o dice que va a volver a chequearlos.
+const DUDA = new RegExp('(no (fueron|están|estan|han sido|se (han )?)\\s*(chequead|verificad|controlad|validad|revisad)' +
+  '|sin (chequear|verificar|validar)|(vuelvo|volver|voy) a (chequear|verificar|revisar|validar)|rechequeo|' +
+  'd[eé]jame (re)?(verificar|chequear|revisar)|revisando de nuevo|corrijo (lo anterior|mi respuesta)|datos (preliminares|no confirmados))', 'i');
+export function sinDudas(t) {
+  return String(t || '').split('\n').map(l => DUDA.test(l)
+    ? l.split(/(?<=[.!?])\s+/).filter(o => !DUDA.test(o)).join(' ') : l)
+    .filter((l, i, a) => l.trim() || (i && a[i - 1].trim())).join('\n').trim();
 }
 
 async function llamar(env, { system, messages }) {
