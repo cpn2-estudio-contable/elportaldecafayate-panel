@@ -8,6 +8,22 @@ import { armarContexto } from './panel-contexto.js';
 const ORIGENES = ['https://elportaldecafayate.com.ar', 'https://www.elportaldecafayate.com.ar',
   'http://localhost:8080', 'http://127.0.0.1:8080'];
 
+// Rutas del módulo de carga: "MÉTODO /ruta" -> función de la base (siempre fija, nunca viene del pedido)
+const RUTAS = {
+  'GET /api/carga/inicio': 'carga_inicio',          // conceptos, cajas y parámetros para el formulario
+  'POST /api/carga': 'carga_guardar',               // nueva carga
+  'GET /api/carga/lista': 'carga_listar',           // ?desde&hasta&estado&fuente_id&concepto_id&usuario_id&origen
+  'POST /api/carga/anular': 'carga_anular',         // {id, motivo}
+  'GET /api/carga/resumen': 'carga_resumen',        // ?anio&mes: cumplimiento y análisis del mes
+  'POST /api/carga/revisar': 'carga_revisar',       // auditor: {ids|id, estado, nota}
+  'POST /api/param/concepto': 'param_concepto_guardar',
+  'POST /api/param/fuente': 'param_fuente_guardar',
+  'POST /api/param/general': 'param_general_guardar',
+  'GET /api/usuarios': 'usuarios_listar',
+  'POST /api/usuarios': 'usuario_crear',            // {dni, nombre, rol}: contraseña inicial 12345
+  'POST /api/usuarios/actualizar': 'usuario_actualizar',   // {id, accion: blanquear|activar|desactivar|rol|nombre}
+};
+
 // --- Neon por HTTP (sin dependencias) ---
 async function sql(env, query, params = []) {
   const host = new URL(env.DATABASE_URL.replace(/^postgres(ql)?:/, 'https:')).hostname;
@@ -141,6 +157,22 @@ export default {
         return resp(req, { ok: false, error: 'Tenés que registrar y confirmar tu mail', verificar_mail: true }, 403);
 
       if (p === '/api/me') return resp(req, { ok: true, usuario: u });
+
+      // ---------- carga de datos, parámetros y usuarios ----------
+      // Cada ruta llama a una función de la base que recibe (token, datos) y controla ella misma el permiso.
+      const ruta = RUTAS[req.method + ' ' + p];
+      if (ruta) {
+        let datos = {};
+        if (req.method === 'GET') {
+          for (const [k, v] of url.searchParams) if (v !== '') datos[k] = v;
+        } else {
+          datos = await body(req);
+          if (!datos || typeof datos !== 'object' || Array.isArray(datos)) datos = {};
+        }
+        if (JSON.stringify(datos).length > 20000) return resp(req, { ok: false, error: 'Datos demasiado grandes' }, 413);
+        const r = await fn(env, `SELECT ${ruta}($1, $2::jsonb)`, [token(req), JSON.stringify(datos)]);
+        return resp(req, r || { ok: false, error: 'Sin respuesta' }, r && r.error === 'Sin permiso' ? 403 : 200);
+      }
 
       if (p === '/api/data' && req.method === 'GET') {
         if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
