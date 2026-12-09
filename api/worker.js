@@ -6,6 +6,15 @@ import { WorkerMailer } from 'worker-mailer';
 const ORIGENES = ['https://elportaldecafayate.com.ar', 'https://www.elportaldecafayate.com.ar',
   'http://localhost:8080', 'http://127.0.0.1:8080'];
 
+// período que se muestra si no se pide otro (último mes con datos reales cargados)
+const PERIODO = { anio: 2026, mes: 9 };
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function periodo(anio, mes) {
+  anio = +anio || PERIODO.anio; mes = +mes || PERIODO.mes;
+  if (!Number.isInteger(anio) || !Number.isInteger(mes) || anio < 2000 || anio > 2100 || mes < 1 || mes > 12) return PERIODO;
+  return { anio, mes };
+}
+
 // --- Neon por HTTP (sin dependencias) ---
 async function sql(env, query, params = []) {
   const host = new URL(env.DATABASE_URL.replace(/^postgres(ql)?:/, 'https:')).hostname;
@@ -142,19 +151,22 @@ export default {
 
       if (p === '/api/data' && req.method === 'GET') {
         if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
-        const anio = +url.searchParams.get('anio') || 2026, mes = +url.searchParams.get('mes') || 9;
+        const { anio, mes } = periodo(url.searchParams.get('anio'), url.searchParams.get('mes'));
         return resp(req, await fn(env, 'SELECT api_datos($1,$2)', [anio, mes]));
       }
 
       if (p === '/api/chat' && req.method === 'POST') {
         if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
         if (!env.ANTHROPIC_API_KEY) return resp(req, { error: 'IA no configurada' }, 404);
-        const q = String((await body(req)).q || '').slice(0, 2000);
-        const d = await fn(env, 'SELECT api_datos(2026, 9)', []);
+        const b = await body(req);
+        const q = String(b.q || '').slice(0, 2000);
+        const { anio, mes } = periodo(b.anio, b.mes);
+        const d = await fn(env, 'SELECT api_datos($1,$2)', [anio, mes]);
         const system = 'Sos el asistente financiero de CPN² Estudio Contable para el cliente El Portal de Cafayate ' +
           '(estación de servicio y refishop). Respondé en español rioplatense, breve y claro, usando SOLO estos datos ' +
-          '(importes en pesos; octubre a diciembre son proyecciones). Si no está en los datos, decilo y sugerí consultar al estudio.\n\n' +
-          JSON.stringify({ cash_flow_septiembre: d.cf, conceptos_mensuales: d.cat });
+          `(importes en pesos; los meses posteriores a ${MESES[PERIODO.mes - 1]} ${PERIODO.anio} son proyecciones). ` +
+          'Si no está en los datos, decilo y sugerí consultar al estudio.\n\n' +
+          JSON.stringify({ periodo: `${MESES[mes - 1]} ${anio}`, cash_flow: d.cf, conceptos_mensuales: d.cat });
         const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
           headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
           body: JSON.stringify({ model: env.MODELO || 'claude-sonnet-5-5', max_tokens: 800, system, messages: [{ role: 'user', content: q }] }) });

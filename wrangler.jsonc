@@ -6,8 +6,11 @@
   "workers_dev": true,
   "keep_vars": true,
   "observability": { "enabled": true },
+  // necesario para que Workers Builds arme la vista previa de cada rama/PR (npx wrangler preview)
+  "previews": {},
   "routes": [
     { "pattern": "api.elportaldecafayate.com.ar", "custom_domain": true }
   ]
-  // Secret (no va en el repo): DATABASE_URL  ->  Cloudflare > portal-api > Settings > Variables and secrets (tipo Secret)
+  // Secrets (no van en el repo): DATABASE_URL, SMTP_USER, SMTP_PASS (y opcional ANTHROPIC_API_KEY)
+  //   ->  Cloudflare > portal-api > Settings > Variables and secrets (tipo Secret)
 }
