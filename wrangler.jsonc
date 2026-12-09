@@ -12,7 +12,13 @@
   // Límite de pedidos a la IA: 10 por minuto por usuario y por IP (lo usa api/ia.js)
   "ratelimits": [
     { "name": "IA_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
-  ]
+  ],
+  // Vistas previas de las ramas que no son main (Workers Builds): mismo límite, contador aparte del de producción
+  "previews": {
+    "ratelimits": [
+      { "name": "IA_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+    ]
+  }
   // Secrets (no van en el repo, tipo Secret): DATABASE_URL, ANTHROPIC_API_KEY, SMTP_USER, SMTP_PASS
   //   ->  Cloudflare > Workers & Pages > portal-api > Settings > Variables and Secrets
 }
