@@ -126,6 +126,29 @@ label{display:block;font-size:12px;font-weight:600;margin:14px 0 6px;color:#3a3f
     <div class="msg" id="m-codigo"></div>
    </form>
 
+   <!-- 5. Registrar mail -->
+   <form class="view" id="v-mail" autocomplete="off">
+    <h1>Registrá tu mail</h1>
+    <p class="sub">Lo usamos para mandarte el código si alguna vez te olvidás la contraseña. Te enviamos un código para confirmarlo.</p>
+    <label for="email">Mail</label>
+    <div class="fld"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg>
+     <input id="email" type="email" required autocomplete="email" placeholder="nombre@ejemplo.com"></div>
+    <button class="btn" id="b-mail">Enviar código</button>
+    <div class="msg" id="m-mail"></div>
+   </form>
+
+   <!-- 6. Confirmar mail -->
+   <form class="view" id="v-mailcod" autocomplete="off">
+    <h1>Confirmá tu mail</h1>
+    <p class="sub">Te mandamos un código de 6 dígitos a <b id="mail-dest"></b>. Revisá también la carpeta de spam. Vence en 30 minutos.</p>
+    <label for="codmail">Código</label>
+    <div class="fld"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+     <input id="codmail" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required autocomplete="one-time-code"></div>
+    <button class="btn" id="b-mailcod">Confirmar y entrar</button>
+    <div class="row"><button type="button" class="lnk" data-go="v-mail">← Cambiar el mail o reenviar el código</button></div>
+    <div class="msg" id="m-mailcod"></div>
+   </form>
+
    <div class="foot">¿Problemas para entrar? Escribinos a admin@cpn2estudiocontable.com.ar</div>
   </div>
  </main>
@@ -140,6 +163,10 @@ const $ = id => document.getElementById(id);
 let token = sessionStorage.getItem('cpn2_token');
 let actual = '';   // contraseña usada al entrar, para el cambio obligatorio
 let dniActual = '';
+let debeMail = false;  // la API pide registrar y confirmar el mail antes de entrar
+
+// paso siguiente al ingresar: mail pendiente o directo al panel
+function seguir(){ if (debeMail) return ver('v-mail'); location.href = PANEL; }
 
 function ver(id){ document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
   document.querySelectorAll('.msg').forEach(m => { m.className = 'msg'; m.textContent = ''; }); }
@@ -166,8 +193,9 @@ $('v-login').onsubmit = async e => { e.preventDefault(); bloquear('b-login', tru
   try { const r = await api('/api/auth/login', { dni: dniActual, password: actual });
     if (!r.ok) return msg('m-login', r.error || 'No se pudo ingresar');
     token = r.token; sessionStorage.setItem('cpn2_token', token);
+    debeMail = !!r.debe_verificar_mail;
     if (r.debe_cambiar_pass) return ver('v-cambio');
-    location.href = PANEL;
+    seguir();
   } finally { bloquear('b-login', false); } };
 
 $('v-cambio').onsubmit = async e => { e.preventDefault();
@@ -176,7 +204,7 @@ $('v-cambio').onsubmit = async e => { e.preventDefault();
   try { const r = await api('/api/auth/cambiar-pass', { actual, nueva: $('nueva').value });
     if (!r.ok) return msg('m-cambio', r.error);
     actual = ''; msg('m-cambio', 'Listo, contraseña actualizada', 'ok');
-    setTimeout(() => location.href = PANEL, 700);
+    setTimeout(seguir, 700);
   } finally { bloquear('b-cambio', false); } };
 
 $('v-olvido').onsubmit = async e => { e.preventDefault(); bloquear('b-olvido', true);
@@ -191,6 +219,22 @@ $('v-codigo').onsubmit = async e => { e.preventDefault(); bloquear('b-codigo', t
     if (!r.ok) return msg('m-codigo', r.error);
     ver('v-login'); $('dni').value = $('dni2').value; msg('m-login', 'Contraseña actualizada. Ya podés ingresar.', 'ok');
   } finally { bloquear('b-codigo', false); } };
+
+$('v-mail').onsubmit = async e => { e.preventDefault(); bloquear('b-mail', true);
+  try { const r = await api('/api/auth/mail/registrar', { email: $('email').value.trim() });
+    if (!r.ok) return msg('m-mail', r.error || 'No se pudo registrar el mail');
+    $('mail-dest').textContent = r.email; $('codmail').value = ''; ver('v-mailcod');
+  } finally { bloquear('b-mail', false); } };
+
+$('v-mailcod').onsubmit = async e => { e.preventDefault(); bloquear('b-mailcod', true);
+  try { const r = await api('/api/auth/mail/confirmar', { codigo: $('codmail').value.trim() });
+    if (!r.ok) return msg('m-mailcod', r.error || 'Código inválido o vencido');
+    debeMail = false; msg('m-mailcod', 'Mail confirmado', 'ok');
+    setTimeout(seguir, 700);
+  } finally { bloquear('b-mailcod', false); } };
+
+// el panel manda acá con #mail cuando la API responde verificar_mail
+if (token && location.hash === '#mail') { debeMail = true; ver('v-mail'); }
 </script>
 </body>
 </html>
