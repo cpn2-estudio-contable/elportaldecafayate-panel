@@ -17,3 +17,23 @@ Se despliega solo (Workers Builds) cada vez que cambia esta carpeta en `main`.
 | /api/me | GET | sí |
 | /api/data | GET | sí (reportes) |
 | /api/chat | POST | sí (reportes) |
+
+## Módulo de carga de datos, parámetros y usuarios
+
+Cada ruta llama a una función de la base `fn(token, datos jsonb)` que controla el permiso (ver `db/05_carga.sql`).
+Operario: carga y ve lo suyo. Auditor: además revisa, define parámetros y gestiona usuarios.
+
+| Ruta | Método | Quién | Para qué |
+|---|---|---|---|
+| /api/carga/inicio | GET | carga | Conceptos, cajas y reglas para el formulario (`?todos=true`: incluye desactivados, auditor) |
+| /api/carga | POST | carga | Nueva carga `{concepto_id, fuente_id, fecha, importe, medio_pago, turno, comprobante, observacion, periodo}` |
+| /api/carga/lista | GET | carga | `?desde&hasta&estado&origen&fuente_id&concepto_id&usuario_id` (operario: solo lo suyo) |
+| /api/carga/anular | POST | carga | `{id, motivo}` (operario: lo suyo, dentro del plazo o si fue observado) |
+| /api/carga/resumen | GET | carga | `?anio&mes`: pendientes del mes; al auditor le suma el análisis (fijo/variable, naturaleza, centro, concepto) |
+| /api/carga/revisar | POST | auditor | `{ids, estado: aprobado/observado/pendiente, nota}` |
+| /api/param/concepto | POST | auditor | Alta/edición de un concepto y sus parámetros |
+| /api/param/fuente | POST | auditor | Alta/edición de una caja o cuenta |
+| /api/param/general | POST | auditor | `{dias_retroactivos, horas_edicion, revision, medios_pago, turnos}` |
+| /api/usuarios | GET | auditor | Lista de usuarios y roles |
+| /api/usuarios | POST | auditor | `{dni, nombre, rol}`: alta con contraseña inicial 12345 (cambio obligatorio) |
+| /api/usuarios/actualizar | POST | auditor | `{id, accion: blanquear/activar/desactivar/rol/nombre, rol?, nombre?}` |
