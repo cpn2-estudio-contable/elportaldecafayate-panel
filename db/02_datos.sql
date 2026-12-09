@@ -1,4 +1,5 @@
--- CPN2 · El Portal de Cafayate · esquema inicial
+-- CPN² · El Portal de Cafayate · tablas de datos del tablero
+-- Copia de lo que está en Neon, sin datos. Va después de 01_acceso.sql (movimientos.cargado_por apunta a usuarios).
 CREATE TABLE fuentes (
   id serial PRIMARY KEY,
   nombre text UNIQUE NOT NULL            -- Caja Base Emi, Caja Base Refishop, Extracto Bancario...
@@ -11,7 +12,8 @@ CREATE TABLE movimientos (
   imputacion text,
   categoria text,
   fuente_id int REFERENCES fuentes(id),
-  creado_en timestamptz NOT NULL DEFAULT now()
+  creado_en timestamptz NOT NULL DEFAULT now(),
+  cargado_por int REFERENCES usuarios(id)   -- quién lo cargó (módulo del operario)
 );
 CREATE INDEX movimientos_fecha_idx ON movimientos(fecha);
 CREATE INDEX movimientos_categoria_idx ON movimientos(categoria);
