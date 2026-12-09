@@ -97,6 +97,44 @@ async function enviarCodigo(env, para, nombre, codigo, tipo = 'recuperar') {
   } catch (e) { console.error('Error enviando mail', e && e.message); return false; }
 }
 
+// --- Ayuda del estudio: la consulta sale desde admin@ (SMTP_USER) a los auditores, con respuesta directa al usuario ---
+const MAIL_OK = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
+async function enviarConsulta(env, u, mailUsuario, b) {
+  const consulta = String(b.consulta || '').trim().slice(0, 4000);
+  const preguntaIA = String(b.pregunta_ia || '').trim().slice(0, 2000);
+  const desdeIA = b.origen === 'ia';
+  const vista = String(b.vista || '').replace(/[^a-z]/gi, '').slice(0, 20);
+  const aud = await sql(env, `SELECT u.nombre, u.email FROM usuarios u JOIN roles r ON r.codigo = u.rol
+    WHERE r.puede_ver_auditoria AND u.activo AND u.email_verificado AND u.email IS NOT NULL`);
+  const para = aud.filter(a => MAIL_OK.test(a.email)).map(a => ({ name: a.nombre, email: a.email }));
+  if (!para.length) para.push({ name: 'CPN² Estudio Contable', email: env.SMTP_USER });
+  const fecha = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Salta' });
+  const asunto = `Consulta de ${u.nombre} · El Portal de Cafayate${desdeIA ? ' (desde CPN² IA)' : ''}`;
+  const filas = [['Usuario', `${u.nombre} (${u.rol_nombre || u.rol || ''})`], ['Mail', mailUsuario || 'sin mail registrado'],
+    ['Origen', desdeIA ? 'Derivada por CPN² IA (no pudo responderla)' : 'Escrita por el usuario'], ['Sección', vista || '—'], ['Fecha', fecha]];
+  const texto = `Nueva consulta desde el portal de El Portal de Cafayate\n\n` + filas.map(([k, v]) => `${k}: ${v}`).join('\n') +
+    `\n\nConsulta:\n${consulta}` + (preguntaIA ? `\n\nPregunta original al asistente:\n${preguntaIA}` : '') +
+    (mailUsuario ? `\n\nRespondé este mail y le llega directo a ${mailUsuario}.` : '');
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;color:#111322">
+    <p style="color:#7a7f8c;font-size:12px;margin:0 0 6px">El Portal de Cafayate · Ayuda del estudio</p>
+    <h2 style="margin:0 0 12px;font-size:18px">Nueva consulta de ${esc(u.nombre)}</h2>
+    <table style="font-size:13px;border-collapse:collapse;margin-bottom:12px">${filas.map(([k, v]) =>
+      `<tr><td style="color:#7a7f8c;padding:2px 12px 2px 0">${k}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>
+    <div style="background:#f1f0ff;border-radius:10px;padding:12px 14px;white-space:pre-wrap;font-size:14px">${esc(consulta)}</div>
+    ${preguntaIA ? `<p style="font-size:12px;color:#7a7f8c;margin:12px 0 4px">Pregunta original al asistente:</p>
+    <div style="border:1px solid #e8e9ee;border-radius:10px;padding:10px 12px;white-space:pre-wrap;font-size:13px">${esc(preguntaIA)}</div>` : ''}
+    ${mailUsuario ? `<p style="font-size:12px;color:#7a7f8c;margin-top:16px">Respondé este mail y le llega directo a ${esc(mailUsuario)}.</p>` : ''}</div>`;
+  const mailer = await WorkerMailer.connect({
+    host: env.SMTP_HOST || 'smtp.gmail.com', port: 465, secure: true,
+    credentials: { username: env.SMTP_USER, password: env.SMTP_PASS }, authType: 'plain',
+  });
+  try {
+    await mailer.send({ from: { name: 'Portal El Portal de Cafayate', email: env.SMTP_USER }, to: para,
+      ...(mailUsuario ? { reply: { name: u.nombre, email: mailUsuario } } : {}), subject: asunto, text: texto, html });
+  } finally { await mailer.close().catch(() => {}); }
+  return para.length;
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
@@ -157,6 +195,31 @@ export default {
         return resp(req, { ok: false, error: 'Tenés que registrar y confirmar tu mail', verificar_mail: true }, 403);
 
       if (p === '/api/me') return resp(req, { ok: true, usuario: u });
+
+      // ---------- Ayuda del estudio: consulta por mail a los auditores (escrita a mano o armada por CPN² IA) ----------
+      if (p === '/api/ayuda' && req.method === 'POST') {
+        if (!mailOn(env)) return resp(req, { ok: false, error: 'El envío por mail no está activo. Escribinos por WhatsApp.' }, 503);
+        if (!(await dentroDelLimite(env, [u.id != null && `ayuda:u:${u.id}`, ip && `ayuda:ip:${ip}`])))
+          return resp(req, { ok: false, error: 'Mandaste varias consultas seguidas. Esperá un minuto y probá de nuevo.' }, 429);
+        const b = await body(req);
+        const consulta = String(b.consulta || '').trim();
+        if (consulta.length < 5) return resp(req, { ok: false, error: 'Escribí tu consulta' }, 400);
+        if (consulta.length > 4000) return resp(req, { ok: false, error: 'La consulta supera 4000 caracteres' }, 413);
+        const [fila] = await sql(env, 'SELECT email FROM usuarios WHERE id = $1 AND email_verificado', [u.id]);
+        let mailUsuario = fila && MAIL_OK.test(fila.email) ? fila.email : '';
+        const otro = String(b.email || '').trim();      // sólo si no tiene mail confirmado en la plataforma
+        if (!mailUsuario && otro) {
+          if (!MAIL_OK.test(otro) || otro.length > 120) return resp(req, { ok: false, error: 'Revisá el mail de respuesta' }, 400);
+          mailUsuario = otro;
+        }
+        try {
+          const n = await enviarConsulta(env, u, mailUsuario, b);
+          return resp(req, { ok: true, enviados: n, responder_a: mailUsuario });
+        } catch (e) {
+          console.error('Error enviando consulta', e && e.message);
+          return resp(req, { ok: false, error: 'No pudimos enviar el mail. Probá de nuevo o escribinos por WhatsApp.' }, 502);
+        }
+      }
 
       // ---------- carga de datos, parámetros y usuarios ----------
       // Cada ruta llama a una función de la base que recibe (token, datos) y controla ella misma el permiso.

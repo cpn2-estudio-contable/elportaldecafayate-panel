@@ -19,6 +19,7 @@ Se despliega solo (Workers Builds) cada vez que cambia esta carpeta en `main`.
 | /api/data | GET | sí (reportes) |
 | /api/chat | POST | sí (reportes) — asistente del tablero: `{ q, historial?, anio?, mes? }` |
 | /api/ia/analizar | POST | sí (reportes) — body: `{ instruccion, texto }` o `{ instruccion, datos }` |
+| /api/ayuda | POST | sí — Ayuda del estudio: `{ consulta, origen: ia/manual, pregunta_ia?, vista?, email? }`. Sale desde SMTP_USER a los auditores con mail confirmado, con Reply-To del usuario |
 
 ## Módulo de carga de datos, parámetros y usuarios
 
