@@ -8,6 +8,11 @@
   "observability": { "enabled": true },
   "routes": [
     { "pattern": "api.elportaldecafayate.com.ar", "custom_domain": true }
+  ],
+  // Límite de pedidos a la IA: 10 por minuto por usuario y por IP (lo usa api/ia.js)
+  "ratelimits": [
+    { "name": "IA_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ]
-  // Secret (no va en el repo): DATABASE_URL  ->  Cloudflare > portal-api > Settings > Variables and secrets (tipo Secret)
+  // Secrets (no van en el repo, tipo Secret): DATABASE_URL, ANTHROPIC_API_KEY, SMTP_USER, SMTP_PASS
+  //   ->  Cloudflare > Workers & Pages > portal-api > Settings > Variables and Secrets
 }

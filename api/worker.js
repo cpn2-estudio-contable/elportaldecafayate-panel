@@ -1,6 +1,8 @@
 import { WorkerMailer } from 'worker-mailer';
+import { analizar, asistente, dentroDelLimite, IAError, MAX_INSTRUCCION, MAX_TEXTO } from './ia.js';
+import { armarContexto } from './panel-contexto.js';
 // API · El Portal de Cafayate (CPN²)
-// Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), opcional ANTHROPIC_API_KEY.
+// Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), ANTHROPIC_API_KEY (IA, ver ia.js).
 // Toda la lógica de usuarios vive en Neon (funciones auth_*); acá sólo se valida, se llama y se responde.
 
 const ORIGENES = ['https://elportaldecafayate.com.ar', 'https://www.elportaldecafayate.com.ar',
@@ -146,21 +148,35 @@ export default {
         return resp(req, await fn(env, 'SELECT api_datos($1,$2)', [anio, mes]));
       }
 
-      if (p === '/api/chat' && req.method === 'POST') {
+      // ---------- IA (Claude). Modelo y tokens fijos en ia.js; nada de eso viene de la request ----------
+      if ((p === '/api/chat' || p === '/api/ia/analizar') && req.method === 'POST') {
         if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
-        if (!env.ANTHROPIC_API_KEY) return resp(req, { error: 'IA no configurada' }, 404);
-        const q = String((await body(req)).q || '').slice(0, 2000);
-        const d = await fn(env, 'SELECT api_datos(2026, 9)', []);
-        const system = 'Sos el asistente financiero de CPN² Estudio Contable para el cliente El Portal de Cafayate ' +
-          '(estación de servicio y refishop). Respondé en español rioplatense, breve y claro, usando SOLO estos datos ' +
-          '(importes en pesos; octubre a diciembre son proyecciones). Si no está en los datos, decilo y sugerí consultar al estudio.\n\n' +
-          JSON.stringify({ cash_flow_septiembre: d.cf, conceptos_mensuales: d.cat });
-        const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
-          headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-          body: JSON.stringify({ model: env.MODELO || 'claude-sonnet-5-5', max_tokens: 800, system, messages: [{ role: 'user', content: q }] }) });
-        const out = await r.json();
-        if (!r.ok) return resp(req, { error: 'IA no disponible' }, 502);
-        return resp(req, { a: (out.content || []).map(b => b.text || '').join('') });
+        const idUsuario = u.id ?? u.usuario_id ?? u.dni;
+        if (!(await dentroDelLimite(env, [idUsuario != null && `u:${idUsuario}`, ip && `ip:${ip}`])))
+          return resp(req, { ok: false, error: 'Demasiados pedidos a la IA. Esperá un minuto y probá de nuevo.' }, 429);
+        const b = await body(req);
+        try {
+          if (p === '/api/chat') {                       // asistente del tablero: explica y analiza los paneles
+            const q = String(b.q || '').trim();
+            if (!q) return resp(req, { ok: false, error: 'Escribí una pregunta' }, 400);
+            if (q.length > MAX_INSTRUCCION) return resp(req, { ok: false, error: `La pregunta supera ${MAX_INSTRUCCION} caracteres` }, 413);
+            const anio = Number.isInteger(+b.anio) && +b.anio >= 2020 && +b.anio <= 2100 ? +b.anio : 2026;
+            const mes = Number.isInteger(+b.mes) && +b.mes >= 1 && +b.mes <= 12 ? +b.mes : 9;
+            const d = await fn(env, 'SELECT api_datos($1,$2)', [anio, mes]);
+            const r = await asistente(env, armarContexto(d, anio, mes), b.historial, q);
+            return resp(req, { ok: true, a: r.respuesta, truncada: r.truncada });
+          }
+          const instruccion = String(b.instruccion || '').trim();
+          const texto = typeof b.datos === 'string' ? b.datos : b.datos != null ? JSON.stringify(b.datos) : String(b.texto || '');
+          if (!instruccion) return resp(req, { ok: false, error: 'Falta la instrucción' }, 400);
+          if (instruccion.length > MAX_INSTRUCCION) return resp(req, { ok: false, error: `La instrucción supera ${MAX_INSTRUCCION} caracteres` }, 413);
+          if (texto.length > MAX_TEXTO) return resp(req, { ok: false, error: `El texto a analizar supera ${MAX_TEXTO} caracteres` }, 413);
+          const r = await analizar(env, instruccion, texto);
+          return resp(req, { ok: true, respuesta: r.respuesta, truncada: r.truncada, uso: r.uso });
+        } catch (e) {
+          if (e instanceof IAError) return resp(req, { ok: false, error: e.message }, e.status);
+          throw e;
+        }
       }
 
       return resp(req, { ok: false, error: 'No encontrado' }, 404);

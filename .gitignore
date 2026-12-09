@@ -1,0 +1,14 @@
+# dependencias y build
+node_modules/
+.wrangler/
+
+# secretos: NUNCA al repo
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*secret*.txt
+*api*key*.txt
