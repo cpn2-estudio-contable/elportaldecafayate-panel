@@ -195,7 +195,8 @@ export default {
             const anio = Number.isInteger(+b.anio) && +b.anio >= 2020 && +b.anio <= 2100 ? +b.anio : 2026;
             const mes = Number.isInteger(+b.mes) && +b.mes >= 1 && +b.mes <= 12 ? +b.mes : 9;
             const d = await fn(env, 'SELECT api_datos($1,$2)', [anio, mes]);
-            const r = await asistente(env, armarContexto(d, anio, mes), b.historial, q);
+            const r = await asistente(env, armarContexto(d, anio, mes), b.historial, q,
+              { nombre: u.nombre, rol: u.rol_nombre, vista: b.vista, panel: b.panel });
             return resp(req, { ok: true, a: r.respuesta, truncada: r.truncada });
           }
           const instruccion = String(b.instruccion || '').trim();
