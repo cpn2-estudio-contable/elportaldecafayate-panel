@@ -509,7 +509,11 @@ BEGIN
   yo := sesion_ok(p_token);
   IF yo IS NULL OR NOT (yo->>'puede_gestionar_usuarios')::boolean THEN RETURN jsonb_build_object('ok', false, 'error', 'Sin permiso'); END IF;
   RETURN jsonb_build_object('ok', true, 'yo', (yo->>'id')::int,
-    'roles', (SELECT jsonb_agg(jsonb_build_object('codigo', codigo, 'nombre', nombre) ORDER BY puede_gestionar_usuarios, puede_ver_reportes) FROM roles),
+    'roles', (SELECT jsonb_agg(jsonb_build_object('codigo', r.codigo, 'nombre', r.nombre, 'puede_cargar', r.puede_cargar,
+        'puede_ver_reportes', r.puede_ver_reportes, 'puede_ver_auditoria', r.puede_ver_auditoria,
+        'puede_gestionar_usuarios', r.puede_gestionar_usuarios,
+        'usuarios', (SELECT count(*) FROM usuarios u WHERE u.rol = r.codigo AND u.activo))
+      ORDER BY r.puede_gestionar_usuarios, r.puede_ver_reportes) FROM roles r),
     'usuarios', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'dni', u.dni, 'nombre', u.nombre, 'rol', u.rol,
         'rol_nombre', r.nombre, 'activo', u.activo, 'debe_cambiar_pass', u.debe_cambiar_pass,
         'email_mascara', mail_mascara(CASE WHEN u.email_verificado THEN u.email END),
