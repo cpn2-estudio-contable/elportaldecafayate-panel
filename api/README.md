@@ -1,7 +1,7 @@
 # API · El Portal de Cafayate
 
 Cloudflare Worker `portal-api` publicado en https://api.elportaldecafayate.com.ar.
-Se despliega solo (Workers Builds) en cada push a `main`. Hay dos `wrangler.jsonc` (raíz y `api/`): no borrar ninguno hasta confirmar en Cloudflare (portal-api > Settings > Build) cuál usa el build; al borrar el de `api/` el build falló.
+Se despliega solo (Workers Builds) en cada push a `main`, con el `wrangler.jsonc` de la raíz del repo (el build usa la raíz `/`). En las demás ramas, Workers Builds arma una vista previa con `npx wrangler preview`.
 
 - Datos y usuarios: Neon Postgres (funciones `auth_*` y `api_datos`).
 - Secrets (Cloudflare > portal-api > Settings > Variables and secrets, tipo Secret; nunca en el repo):
