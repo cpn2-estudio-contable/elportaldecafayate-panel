@@ -208,9 +208,13 @@ $('v-cambio').onsubmit = async e => { e.preventDefault();
   } finally { bloquear('b-cambio', false); } };
 
 $('v-olvido').onsubmit = async e => { e.preventDefault(); bloquear('b-olvido', true);
-  try { await api('/api/auth/recuperar', { dni: $('dni2').value.trim() });
-    // siempre la misma respuesta, exista o no el DNI
-    ver('v-codigo'); msg('m-codigo', 'Si el DNI está registrado, te enviamos un código por mail.', 'inf');
+  try { const r = await api('/api/auth/recuperar', { dni: $('dni2').value.trim() });
+    // la API sólo devuelve el mail (enmascarado, ej. pa***@gmail.com) si el DNI tiene un mail confirmado
+    if (r.email_mascara && r.enviado === false)
+      return msg('m-olvido', 'No pudimos enviar el mail a ' + r.email_mascara + '. Probá en un rato o escribinos por WhatsApp.');
+    ver('v-codigo');
+    if (r.email_mascara) msg('m-codigo', 'Te enviamos un código a ' + r.email_mascara + '.', 'inf');
+    else msg('m-codigo', 'Si el DNI está registrado y tiene un mail confirmado, te enviamos un código. Si no te llega, escribinos por WhatsApp.', 'inf');
   } finally { bloquear('b-olvido', false); } };
 
 $('v-codigo').onsubmit = async e => { e.preventDefault(); bloquear('b-codigo', true);
