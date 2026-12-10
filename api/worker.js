@@ -22,6 +22,8 @@ const RUTAS = {
   'GET /api/usuarios': 'usuarios_listar',
   'POST /api/usuarios': 'usuario_crear',            // {dni, nombre, rol}: contraseña inicial 12345
   'POST /api/usuarios/actualizar': 'usuario_actualizar',   // {id, accion: blanquear|activar|desactivar|rol|nombre}
+  'GET /api/indicadores/carga': 'ind_carga_inicio',  // auditor: ?anio&mes -> IPC, rubros de corto plazo, m³ y clasificación fijo/variable
+  'POST /api/indicadores/cargar': 'ind_guardar',     // auditor: {tipo: ipc|posicion|volumen|pe_linea, anio, mes, ...}
 };
 
 // --- Neon por HTTP (sin dependencias) ---
@@ -55,6 +57,10 @@ const resp = (req, body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors(req) } });
 const token = req => (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
 const dniOk = d => /^[0-9]{7,8}$/.test(String(d || ''));
+// período pedido (año y mes); por defecto el del tablero
+function periodo(a, m) {
+  return { anio: Number.isInteger(+a) && +a >= 2020 && +a <= 2100 ? +a : 2026, mes: Number.isInteger(+m) && +m >= 1 && +m <= 12 ? +m : 9 };
+}
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
 async function usuario(req, env) {
@@ -237,6 +243,13 @@ export default {
         return resp(req, r || { ok: false, error: 'Sin respuesta' }, r && r.error === 'Sin permiso' ? 403 : 200);
       }
 
+      // indicadores de gestión: pesos constantes (IPC), liquidez de corto plazo y punto de equilibrio en m³
+      if (p === '/api/indicadores' && req.method === 'GET') {
+        if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
+        const { anio, mes } = periodo(url.searchParams.get('anio'), url.searchParams.get('mes'));
+        return resp(req, await fn(env, 'SELECT api_indicadores($1,$2)', [anio, mes]));
+      }
+
       if (p === '/api/data' && req.method === 'GET') {
         if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
         const anio = +url.searchParams.get('anio') || 2026, mes = +url.searchParams.get('mes') || 9;
@@ -255,10 +268,13 @@ export default {
             const q = String(b.q || '').trim();
             if (!q) return resp(req, { ok: false, error: 'Escribí una pregunta' }, 400);
             if (q.length > MAX_INSTRUCCION) return resp(req, { ok: false, error: `La pregunta supera ${MAX_INSTRUCCION} caracteres` }, 413);
-            const anio = Number.isInteger(+b.anio) && +b.anio >= 2020 && +b.anio <= 2100 ? +b.anio : 2026;
-            const mes = Number.isInteger(+b.mes) && +b.mes >= 1 && +b.mes <= 12 ? +b.mes : 9;
-            const d = await fn(env, 'SELECT api_datos($1,$2)', [anio, mes]);
-            const r = await asistente(env, armarContexto(d, anio, mes), b.historial, q,
+            const { anio, mes } = periodo(b.anio, b.mes);
+            const [d, ind] = await Promise.all([
+              fn(env, 'SELECT api_datos($1,$2)', [anio, mes]),
+              // si la migración 06 todavía no se corrió, el asistente sigue andando sin indicadores
+              fn(env, 'SELECT api_indicadores($1,$2)', [anio, mes]).catch(e => { console.error('api_indicadores', e && e.message); return null; }),
+            ]);
+            const r = await asistente(env, armarContexto(d, anio, mes, ind), b.historial, q,
               { nombre: u.nombre, rol: u.rol_nombre, vista: b.vista, panel: b.panel });
             return resp(req, { ok: true, a: r.respuesta, truncada: r.truncada });
           }

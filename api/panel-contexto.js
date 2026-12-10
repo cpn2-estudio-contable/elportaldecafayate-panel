@@ -9,7 +9,7 @@ const limpio = s => String(s ?? '').replace(/[;\n\r<>]/g, ' ').trim();
 
 export const nombreMes = m => MESES[m - 1] || String(m);
 
-export function armarContexto(d, anio, mes) {
+export function armarContexto(d, anio, mes, indicadores) {
   d = d || {};
   const cf = Array.isArray(d.cf) ? d.cf : [], mov = Array.isArray(d.mov) ? d.mov : [];
   const fila = nombre => cf.find(r => String(r.c).toUpperCase() === nombre);
@@ -75,5 +75,67 @@ export function armarContexto(d, anio, mes) {
     out.push(`## Panel "Movimientos" de ${nombreMes(mes)} ${anio} (columnas: fecha;importe;concepto;imputación;categoría;caja/fuente) — negativo = egreso\n` +
       mov.map(x => [x.d, n(x.i), limpio(x.c), limpio(x.imp), limpio(x.cat), limpio(x.src)].join(';')).join('\n'));
 
+  const bloqueInd = contextoIndicadores(indicadores, anio, mes);
+  if (bloqueInd) out.push(bloqueInd);
+
   return `<datos_tablero periodo="${nombreMes(mes)} ${anio}">\n${out.join('\n\n')}\n</datos_tablero>`;
+}
+
+// ---- Panel "Indicadores": pesos constantes (IPC), liquidez de corto plazo y punto de equilibrio en m³ ----
+const num = (v, d = 2) => (v == null || v === '' ? 's/d' : Number(v).toLocaleString('es-AR', { maximumFractionDigits: d }));
+const pc1 = v => (v == null ? 's/d' : (100 * Number(v)).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%');
+function semaforo(v, u) {        // u = [rojo debajo de, verde desde]
+  if (v == null || !Array.isArray(u)) return '';
+  return Number(v) < u[0] ? ' [ROJO]' : Number(v) >= u[1] ? ' [VERDE]' : ' [AMARILLO]';
+}
+
+export function contextoIndicadores(ind, anio, mes) {
+  if (!ind || typeof ind !== 'object') return '';
+  const U = ind.umbrales || {}, L = (ind.liquidez || {}).actual || {}, E = (ind.equilibrio || {}).actual || {};
+  const base = ind.ipc && ind.ipc.base, out = [];
+  out.push(`## Panel "Indicadores" de ${nombreMes(mes)} ${anio} (calculados por el sistema: usalos tal cual)`);
+
+  // Pesos constantes
+  const ipcMes = ((ind.ipc || {}).meses || []).find(x => x.mes === mes) || {};
+  out.push('### Pesos constantes (ajuste por IPC)\n' + (base
+    ? `- Todo está en pesos; para comparar meses se lleva cada mes a ${limpio(base.texto)} con el IPC del INDEC: importe del mes × (IPC ${nombreMes(base.mes)} / IPC del mes).\n` +
+      `- Inflación del mes: ${pc1(ipcMes.variacion)} | acumulada del año: ${pc1(ipcMes.acumulada)}\n` +
+      '- Evolución mensual (mes;ingresos;egresos;resultado nominal;resultado en pesos constantes;real o presupuesto):\n' +
+      (ind.evolucion || []).map(x => `${nombreMes(x.mes)};${$ar(x.ingresos)};${$ar(x.egresos)};${$ar(x.resultado)};${x.resultado_const == null ? 's/d' : $ar(x.resultado_const)};${x.real ? 'real' : 'presupuesto'}`).join('\n')
+    : '- Todavía no hay IPC cargado: los importes se muestran en pesos corrientes (sin ajustar por inflación).'));
+
+  // Liquidez
+  const rub = Array.isArray(L.rubros) ? L.rubros : [];
+  out.push('### Liquidez de corto plazo (activo corriente vs pasivo corriente al cierre del mes)\n' +
+    (L.dias_caja != null ? `- Días de caja (caja y bancos / egreso diario promedio): ${num(L.dias_caja, 1)} días${semaforo(L.dias_caja, U.dias_caja)} (egreso diario ${$ar(L.egreso_diario)})\n` : '') +
+    (L.completo
+      ? `- Activo corriente ${$ar(L.activo_corriente)} (disponible ${$ar(L.disponible)}, créditos ${$ar(L.creditos)}, stock ${$ar(L.inventario)}) | Pasivo corriente ${$ar(L.pasivo_corriente)}\n` +
+        `- Liquidez corriente (AC/PC): ${num(L.liquidez_corriente)}${semaforo(L.liquidez_corriente, U.liquidez_corriente)} | Prueba ácida ((AC − stock)/PC): ${num(L.prueba_acida)}${semaforo(L.prueba_acida, U.prueba_acida)} | ` +
+        `Liquidez inmediata (caja/PC): ${num(L.liquidez_inmediata)}${semaforo(L.liquidez_inmediata, U.liquidez_inmediata)} | Capital de trabajo (AC − PC): ${$ar(L.capital_trabajo)}\n` +
+        '- Composición (lado;rubro;importe): ' + rub.map(r => `${r.lado};${limpio(r.nombre)};${$ar(r.importe)}${r.automatico ? ' (automático)' : ''}`).join(' | ')
+      : '- Falta cargar las deudas y créditos al cierre del mes (Refinor, SSR, préstamos, tarjetas a acreditar, stock): sin eso no se calculan liquidez corriente, prueba ácida ni capital de trabajo. ' +
+        (L.hay_cash_flow ? 'Hoy sólo se conoce la caja: ' + $ar(L.disponible) : 'Tampoco está cargado el cash flow del mes.')));
+  const serieL = ((ind.liquidez || {}).meses || []).filter(x => x.completo);
+  if (serieL.length > 1) out.push('- Liquidez corriente por mes: ' + serieL.map(x => `${nombreMes(x.mes)} ${num(x.liquidez_corriente)}`).join(' | '));
+
+  // Punto de equilibrio
+  const lin = Array.isArray(E.lineas) ? E.lineas : [];
+  out.push('### Punto de equilibrio en m³\n' + (E.hay_volumen
+    ? `- Vendido: ${num(E.m3, 1)} m³ (${num(E.m3_dia)} m³ por día) | precio promedio ${$ar(E.precio_m3)}/m³ | costo de compra ${$ar(E.costo_m3)}/m³ | margen bruto ${$ar(E.margen_bruto_m3)}/m³\n` +
+      `- Otros costos variables (comisiones, impuestos sobre ventas, flete): ${$ar(E.variables_otros)} = ${$ar(E.variables_otros_m3)}/m³\n` +
+      `- Margen de contribución: ${$ar(E.margen_contribucion_m3)} por m³ (${pc1(E.margen_contribucion_pct)} de la venta)\n` +
+      `- Costos fijos del mes ${$ar(E.costos_fijos)} − margen de tienda/lubricantes ${$ar(E.otro_margen)} = fijos netos ${$ar(E.costos_fijos_netos)} | servicio de deuda (cuotas de préstamos) ${$ar(E.servicio_deuda)}\n` +
+      `- PUNTO DE EQUILIBRIO operativo: ${num(E.pe_m3, 1)} m³ (${num(E.pe_m3_dia)} m³ por día, ${$ar(E.pe_pesos)} de venta) = fijos netos / margen de contribución por m³\n` +
+      `- PUNTO DE EQUILIBRIO con deuda: ${num(E.pe_m3_con_deuda, 1)} m³ (${num(E.pe_m3_dia_con_deuda)} m³ por día, ${$ar(E.pe_pesos_con_deuda)} de venta)\n` +
+      `- Margen de seguridad: ${pc1(E.margen_seguridad)}${semaforo(E.margen_seguridad, U.margen_seguridad)} operativo | ${pc1(E.margen_seguridad_con_deuda)}${semaforo(E.margen_seguridad_con_deuda, U.margen_seguridad)} con deuda (cuánto pueden caer las ventas antes de perder plata)\n` +
+      '- Por producto (producto;m³;margen por m³): ' + (E.productos || []).map(x => `${limpio(x.producto)};${num(x.m3, 1)};${$ar(x.margen_m3)}`).join(' | ')
+    : '- Falta cargar los m³ vendidos del mes por producto, con su venta y su costo de compra: sin eso no se calcula el punto de equilibrio. ' +
+      (E.hay_cash_flow ? `Lo que ya se sabe: costos fijos del mes ${$ar(E.costos_fijos)} y servicio de deuda ${$ar(E.servicio_deuda)}.` : 'Tampoco está cargado el cash flow del mes.')) +
+    (lin.length ? '\n- Costos que entran en el cálculo (línea del cash flow;tratamiento;importe): ' + lin.map(x => `${limpio(x.linea)};${x.comportamiento};${$ar(x.importe)}`).join(' | ') : ''));
+  const serieE = ((ind.equilibrio || {}).meses || []).filter(x => x.completo);
+  if (serieE.length > 1) out.push('- Punto de equilibrio por mes (mes;vendido m³;equilibrio m³): ' + serieE.map(x => `${nombreMes(x.mes)};${num(x.m3, 1)};${num(x.pe_m3, 1)}`).join(' | '));
+
+  const falt = Array.isArray(ind.faltantes) ? ind.faltantes : [];
+  out.push('### Datos que faltan cargar (los carga el estudio en Indicadores › Cargar datos)\n' + (falt.length ? falt.map(x => '- ' + limpio(x.texto)).join('\n') : '- Nada: los indicadores del mes están completos.'));
+  return out.join('\n');
 }
