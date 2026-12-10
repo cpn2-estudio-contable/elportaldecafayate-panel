@@ -226,6 +226,7 @@ BEGIN
 END $f$;
 
 -- ===================== todo junto para el tablero y la IA =====================
+-- (reemplazada en 07_ciclo_caja.sql, que le agrega el bloque "ciclo")
 CREATE OR REPLACE FUNCTION api_indicadores(p_anio int DEFAULT 2026, p_mes int DEFAULT 9) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public
 AS $f$

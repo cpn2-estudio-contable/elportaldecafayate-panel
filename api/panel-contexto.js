@@ -135,6 +135,23 @@ export function contextoIndicadores(ind, anio, mes) {
   const serieE = ((ind.equilibrio || {}).meses || []).filter(x => x.completo);
   if (serieE.length > 1) out.push('- Punto de equilibrio por mes (mes;vendido m³;equilibrio m³): ' + serieE.map(x => `${nombreMes(x.mes)};${num(x.m3, 1)};${num(x.pe_m3, 1)}`).join(' | '));
 
+  // Ciclo de caja y cobertura de cuotas
+  const K = (ind.ciclo || {}).actual || {};
+  const dd = v => v != null ? num(v, 1) + ' días' : 's/d';
+  out.push('### Ciclo de caja y cobertura de cuotas\n' + (K.ciclo_caja != null
+    ? `- Días de pago a Refinor y SSR (deuda con proveedores de combustible / costo diario del combustible): ${$ar(K.deuda_combustible)} / ${$ar(K.costo_diario)} = ${dd(K.dias_pago)}\n` +
+      `- Días de cobro (tarjetas, QR y remitos a cobrar / cobranza diaria con demora): ${$ar(K.a_cobrar)} / ${$ar(K.cobro_diario)} = ${dd(K.dias_cobro)}\n` +
+      `- Días de stock (combustible en tanques / costo diario): ${$ar(K.stock_combustible)} / ${$ar(K.costo_diario)} = ${dd(K.dias_stock)}\n` +
+      `- Ciclo de caja (stock + cobro − pago): ${dd(K.ciclo_caja)}. Positivo: días que el negocio financia con caja propia (cada día equivale a unos ${$ar(K.costo_diario)}); negativo: lo financian los proveedores.\n` +
+      `- Base del costo diario: ${K.base_costo === 'volumen' ? 'costo de compra de los m³ vendidos' : 'lo pagado en Compra combustible (faltan los m³)'}`
+    : '- Falta cargar las deudas y créditos al cierre del mes: sin eso no se calculan los días de pago, cobro y stock ni el ciclo de caja.') +
+    (K.cobertura_cuotas != null
+      ? `\n- Cobertura de cuotas (resultado operativo del cash flow / cuotas de préstamos pagadas): ${$ar(K.resultado_operativo)} / ${$ar(K.cuotas)} = ${num(K.cobertura_cuotas)} veces${semaforo(K.cobertura_cuotas, U.cobertura_cuotas)}. ` +
+        `Sin las inversiones del mes (${$ar(K.inversiones)}): ${num(K.cobertura_sin_inversiones)} veces. Menos de 1 = las cuotas no se pagan con lo que genera la operación.`
+      : (K.hay_cash_flow ? '\n- Cobertura de cuotas: no hubo cuotas de préstamos pagadas en el mes.' : '')));
+  const serieK = ((ind.ciclo || {}).meses || []).filter(x => x.ciclo_caja != null);
+  if (serieK.length > 1) out.push('- Ciclo de caja por mes (mes;stock;cobro;pago;ciclo en días): ' + serieK.map(x => `${nombreMes(x.mes)};${num(x.dias_stock, 1)};${num(x.dias_cobro, 1)};${num(x.dias_pago, 1)};${num(x.ciclo_caja, 1)}`).join(' | '));
+
   const falt = Array.isArray(ind.faltantes) ? ind.faltantes : [];
   out.push('### Datos que faltan cargar (los carga el estudio en Indicadores › Cargar datos)\n' + (falt.length ? falt.map(x => '- ' + limpio(x.texto)).join('\n') : '- Nada: los indicadores del mes están completos.'));
   return out.join('\n');
