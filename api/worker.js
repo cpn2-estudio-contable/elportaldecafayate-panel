@@ -24,6 +24,7 @@ const RUTAS = {
   'POST /api/usuarios/actualizar': 'usuario_actualizar',   // {id, accion: blanquear|activar|desactivar|rol|nombre}
   'GET /api/indicadores/carga': 'ind_carga_inicio',  // auditor: ?anio&mes -> IPC, rubros de corto plazo, m³ y clasificación fijo/variable
   'POST /api/indicadores/cargar': 'ind_guardar',     // auditor: {tipo: ipc|posicion|volumen|pe_linea, anio, mes, ...}
+  'POST /api/indicadores/clasificar': 'clasif_guardar', // auditor: {patron, tipo?, clase, nota?} · {patron, tipo?, borrar: true}
   'GET /api/informes': 'informes_listar',           // ?anio&mes: informes mensuales (MVM y CPN²) con indicadores y autoría del mes
   'POST /api/informes': 'informe_guardar',          // auditor: {anio, mes, titulo, resumen, secciones, indicadores, estado}
   'GET /api/lotes': 'lotes_listar',                 // auditor: lotes de migración/importación y cuántos datos tiene cada uno

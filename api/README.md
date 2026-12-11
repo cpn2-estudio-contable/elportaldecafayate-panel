@@ -19,7 +19,7 @@ Se despliega solo (Workers Builds) cada vez que cambia esta carpeta en `main`.
 | /api/data | GET | sí (reportes) |
 | /api/chat | POST | sí (reportes) — asistente del tablero: `{ q, historial?, anio?, mes? }` |
 | /api/ia/analizar | POST | sí (reportes) — body: `{ instruccion, texto }` o `{ instruccion, datos }` |
-| /api/indicadores | GET | sí (reportes) — `?anio&mes`: pesos constantes (IPC), liquidez de corto plazo, punto de equilibrio en m³ y datos faltantes |
+| /api/indicadores | GET | sí (reportes) — `?anio&mes`: pesos constantes (IPC), liquidez de corto plazo, punto de equilibrio en m³, rentabilidad antes/después de impuestos (`resultado`), tendencia entre años (`tendencia`) y datos faltantes |
 | /api/ayuda | POST | sí — Ayuda del estudio: `{ consulta, origen: ia/manual, pregunta_ia?, vista?, email? }`. Sale desde SMTP_USER a los auditores con mail confirmado, con Reply-To del usuario |
 
 ## Módulo de carga de datos, parámetros y usuarios
@@ -42,6 +42,7 @@ Operario: carga y ve lo suyo. Auditor: además revisa, define parámetros y gest
 | /api/usuarios | POST | auditor | `{dni, nombre, rol}`: alta con contraseña inicial 12345 (cambio obligatorio) |
 | /api/indicadores/carga | GET | auditor | `?anio&mes`: IPC, rubros de corto plazo, m³ vendidos y clasificación fijo/variable para cargar |
 | /api/indicadores/cargar | POST | auditor | `{tipo: ipc, anio, mes, indice}` · `{tipo: posicion, anio, mes, filas:[{rubro, importe, observacion}]}` · `{tipo: volumen, anio, mes, filas:[{producto, m3, venta, costo_compra}]}` · `{tipo: pe_linea, patron, comportamiento}`. Todo o nada |
+| /api/indicadores/clasificar | POST | auditor | `{patron, tipo?: INGRESOS/EGRESOS, clase: venta/costo/impuesto/inversion/financiero/excluir/revisar, nota?}` · `{patron, tipo?, borrar: true}`: cómo cuenta cada imputación en la rentabilidad |
 | /api/usuarios/actualizar | POST | auditor | `{id, accion: blanquear/activar/desactivar/rol/nombre, rol?, nombre?}` |
 | /api/informes | GET | reportes | `?anio&mes`: informes mensuales con indicadores y autor; con anio y mes, también la autoría de cada dato del mes |
 | /api/informes | POST | auditor | `{anio, mes, titulo, emisor?, resumen?, secciones:[{titulo,texto}], indicadores:[{clave, etiqueta, valor, unidad, referencia?}], estado}` |
@@ -85,3 +86,17 @@ No se mezclan con las tablas del panel. Para volver a importar: `DATABASE_URL=..
 `ventas_volumen` se completó con 29 meses del Power BI (fila "Combustibles (total)", lote 3): m³ de `mvm_ventas_m3`, venta = ingresos de combustible de la playa,
 costo = COMPRA COMBUSTIBLE. Con eso nuestro punto de equilibrio se calcula con nuestras fórmulas; `comparacion_mvm_mes` lo pone al lado del de MVM.
 No se fuerza que coincidan: la diferencia queda a la vista para revisar criterios (por ejemplo, qué es costo fijo).
+
+## Rentabilidad después de impuestos y tendencia entre años (db/12)
+
+- Base: la base consolidada de movimientos (`mvm_movimientos`, ene-2024 en adelante), lo cobrado y pagado en el mes.
+- Cada imputación se clasifica en `clasif_imputaciones` (venta, costo, impuesto, inversión, financiero, excluir, revisar).
+  Préstamos, cuotas y aportes/devoluciones a socios son **financiero**: no suman a ventas ni a costos (MVM sí los suma).
+  Un egreso que no coincide con ningún patrón cuenta como costo; un ingreso sin patrón queda sin clasificar y se avisa en `faltantes`.
+- `resultado.actual`: ventas, costos, impuestos (con detalle), inversiones, neto financiero, resultado y rentabilidad antes/después de
+  impuestos y después de inversiones, presión fiscal y resultado por m³. `resultado.meses`: la serie del año.
+- `tendencia`: el año y los dos anteriores, acumulado de enero al mes analizado, recta de tendencia de la rentabilidad
+  después de impuestos (pendiente por mes) e `interanual` (diferencia en puntos, variación de m³ comparando sólo meses con dato
+  en los dos años y, si hay IPC, variación de ventas y resultado en pesos constantes).
+- `api_indicadores` de 07 queda como `ind_indicadores_base`; la de 12 la envuelve. Si se vuelve a correr 07, correr 12 después.
+- `/api/mvm/comparar` ahora trae nuestro beneficio y rentabilidad antes/después de impuestos al lado de los de MVM.

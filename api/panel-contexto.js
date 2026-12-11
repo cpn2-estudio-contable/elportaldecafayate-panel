@@ -152,6 +152,37 @@ export function contextoIndicadores(ind, anio, mes) {
   const serieK = ((ind.ciclo || {}).meses || []).filter(x => x.ciclo_caja != null);
   if (serieK.length > 1) out.push('- Ciclo de caja por mes (mes;stock;cobro;pago;ciclo en días): ' + serieK.map(x => `${nombreMes(x.mes)};${num(x.dias_stock, 1)};${num(x.dias_cobro, 1)};${num(x.dias_pago, 1)};${num(x.ciclo_caja, 1)}`).join(' | '));
 
+  // Rentabilidad después de impuestos (base consolidada de movimientos, lo cobrado y pagado en el mes)
+  const R = (ind.resultado || {}).actual || {};
+  out.push('### Rentabilidad antes y después de impuestos\n' + (R.hay_datos
+    ? `- Ventas ${$ar(R.ventas)} − costos ${$ar(R.costos)} = resultado antes de impuestos ${$ar(R.resultado_antes_imp)} (${pc1(R.rentabilidad_antes_imp)} de las ventas)\n` +
+      `- Impuestos ${$ar(R.impuestos)} (presión fiscal ${pc1(R.presion_fiscal)}: ` + (R.detalle_impuestos || []).map(x => `${limpio(x.imputacion)} ${$ar(x.importe)}`).join(', ') + ')\n' +
+      `- Resultado después de impuestos ${$ar(R.resultado_despues_imp)} = rentabilidad después de impuestos ${pc1(R.rentabilidad_despues_imp)}` +
+      (R.resultado_m3 != null ? ` (${$ar(R.resultado_m3)} por m³)` : '') + '\n' +
+      `- Inversiones del mes ${$ar(R.inversiones)} → resultado después de inversiones ${$ar(R.resultado_despues_inversion)} (${pc1(R.rentabilidad_despues_inversion)})\n` +
+      `- Préstamos, cuotas y movimientos con socios NO son ventas ni costos: neto financiero del mes ${$ar(R.financiero_neto)}. ` +
+      'Por eso puede diferir de MVM, que suma los préstamos no bancarios como ingreso y las cuotas y devoluciones a socios como costo fijo.'
+    : '- No hay movimientos en la base consolidada para este mes.'));
+  const serieR = (ind.resultado || {}).meses || [];
+  if (serieR.length > 1) out.push('- Rentabilidad por mes (mes;antes de imp.;después de imp.;después de inversiones): ' +
+    serieR.map(x => `${nombreMes(x.mes)};${pc1(x.rentabilidad_antes_imp)};${pc1(x.rentabilidad_despues_imp)};${pc1(x.rentabilidad_despues_inversion)}`).join(' | '));
+
+  // Tendencia entre años
+  const T = ind.tendencia || {};
+  if (Array.isArray(T.anios) && T.anios.length) {
+    const sent = { mejora: 'mejora', empeora: 'empeora', estable: 'estable' };
+    out.push(`### Tendencia entre años (acumulado de enero a ${nombreMes(mes)} de cada año)\n` +
+      T.anios.filter(a => a.meses_con_datos).map(a => {
+        const A = a.acumulado || {}, t = a.tendencia || {};
+        return `- ${a.anio}: rentabilidad después de impuestos acumulada ${pc1(A.rentabilidad_despues_imp)} (antes de imp. ${pc1(A.rentabilidad_antes_imp)}), ` +
+          `promedio mensual ${pc1(a.rentabilidad_promedio)}, m³ ${num(A.m3, 0)} (${A.meses_con_m3} meses con dato)` +
+          (t.sentido ? `; recta de tendencia del año: ${sent[t.sentido]} (de ${pc1(t.inicio)} a ${pc1(t.fin)}, ${num((t.pendiente_mensual || 0) * 100, 2)} puntos por mes)` : '');
+      }).join('\n') +
+      (T.interanual || []).map(x => `\n- ${x.anio} contra ${x.contra}: rentabilidad ${num(x.rentabilidad_dif_pp, 2)} puntos; m³ ${pc1(x.m3_var)} ` +
+        `(comparando sólo los ${x.m3_meses_comparados} meses con dato en los dos años)` +
+        (x.ventas_reales_var != null ? `; ventas en pesos constantes ${pc1(x.ventas_reales_var)}` : '; ventas en pesos constantes: falta el IPC de esos meses')).join(''));
+  }
+
   const falt = Array.isArray(ind.faltantes) ? ind.faltantes : [];
   out.push('### Datos que faltan cargar (los carga el estudio en Indicadores › Cargar datos)\n' + (falt.length ? falt.map(x => '- ' + limpio(x.texto)).join('\n') : '- Nada: los indicadores del mes están completos.'));
   return out.join('\n');
