@@ -43,6 +43,11 @@ Operario: carga y ve lo suyo. Auditor: además revisa, define parámetros y gest
 | /api/indicadores/carga | GET | auditor | `?anio&mes`: IPC, rubros de corto plazo, m³ vendidos y clasificación fijo/variable para cargar |
 | /api/indicadores/cargar | POST | auditor | `{tipo: ipc, anio, mes, indice}` · `{tipo: posicion, anio, mes, filas:[{rubro, importe, observacion}]}` · `{tipo: volumen, anio, mes, filas:[{producto, m3, venta, costo_compra}]}` · `{tipo: pe_linea, patron, comportamiento}`. Todo o nada |
 | /api/usuarios/actualizar | POST | auditor | `{id, accion: blanquear/activar/desactivar/rol/nombre, rol?, nombre?}` |
+| /api/informes | GET | reportes | `?anio&mes`: informes mensuales con indicadores y autor; con anio y mes, también la autoría de cada dato del mes |
+| /api/informes | POST | auditor | `{anio, mes, titulo, emisor?, resumen?, secciones:[{titulo,texto}], indicadores:[{clave, etiqueta, valor, unidad, referencia?}], estado}` |
+| /api/lotes | GET | auditor | Lotes de migración/importación (quién figura como autor y cuántos datos tiene cada uno) |
+| /api/lotes/asignar | POST | auditor | `{lote_id, usuario_id}`: cuando se identifica quién hizo esa carga, pasa a figurar como autor |
+| /api/mvm/historico | GET | reportes | `?anio`: resultados mensuales en USD MEP del tablero Power BI de MVM (ene-2024 a oct-2026) y m³ por producto |
 
 
 ## Asistente IA del tablero
@@ -59,3 +64,18 @@ Migración aditiva: correrla como `portal_owner` después de `05_carga.sql`. Tod
   equilibrio = fijos netos / margen por m³, con y sin cuotas de préstamos; margen de seguridad = 1 − equilibrio / vendido.
 - `api_indicadores(anio, mes)` devuelve todo calculado (más la serie del año y lo que falta cargar); el asistente lo recibe en su contexto
   (`contextoIndicadores` en `panel-contexto.js`). Semáforos en `parametros_carga.umbrales_indicadores`.
+
+## Autoría de los datos (`db/08_autoria_informes.sql`)
+Todo dato tiene autor: `cargado_por` (usuario del panel, lo pone la función de carga con la sesión) o `lote_id` (`lotes_carga`).
+Un CHECK impide guardar un dato sin ninguno de los dos. `autor_json(usuario, lote)` arma lo que se muestra:
+- Lote 1 · **Migración de datos (planillas anteriores)**: todo lo que había antes del panel (movimientos, cash flow, mensuales, presupuesto, cobertura, IPC).
+- Lote 2 · **MVM Consultora**: Informe Ejecutivo Octubre 2026 (`informes_mensuales` + `informe_indicadores`).
+- Lote 3 · **Tablero Power BI MVM Consultora**: ver abajo.
+Si se identifica quién hizo una carga de lote, `POST /api/lotes/asignar` y ese usuario sale como autor. `api_datos` suma `autoria` (quién cargó cada parte del mes),
+`informe` (último informe publicado) y el autor de cada movimiento (`a`).
+
+## Historia de MVM Consultora (`db/09_mvm_powerbi.sql` + `tools/powerbi_mvm.py`)
+Del tablero Power BI publicado se importaron: `mvm_movimientos` (base consolidada, 33.868 movimientos ene-2024 a oct-2026),
+`dolar_mep`, `ipm_mensual`, `mvm_ventas_m3`, `mvm_resultados` (medidas del tablero por mes; vista `mvm_resultados_mes`) y `mvm_cf_tablero`.
+Controlado contra el Informe Octubre 2026: neto acumulado Ene-Oct USD 57.833, USD 63/m³ (2025: 45), octubre -USD 11.147 (-4,49 %).
+No se mezclan con las tablas del panel. Para volver a importar: `DATABASE_URL=... python3 tools/powerbi_mvm.py` (reemplaza sólo el lote 3).

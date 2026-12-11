@@ -24,6 +24,11 @@ const RUTAS = {
   'POST /api/usuarios/actualizar': 'usuario_actualizar',   // {id, accion: blanquear|activar|desactivar|rol|nombre}
   'GET /api/indicadores/carga': 'ind_carga_inicio',  // auditor: ?anio&mes -> IPC, rubros de corto plazo, m³ y clasificación fijo/variable
   'POST /api/indicadores/cargar': 'ind_guardar',     // auditor: {tipo: ipc|posicion|volumen|pe_linea, anio, mes, ...}
+  'GET /api/informes': 'informes_listar',           // ?anio&mes: informes mensuales (MVM y CPN²) con indicadores y autoría del mes
+  'POST /api/informes': 'informe_guardar',          // auditor: {anio, mes, titulo, resumen, secciones, indicadores, estado}
+  'GET /api/lotes': 'lotes_listar',                 // auditor: lotes de migración/importación y cuántos datos tiene cada uno
+  'POST /api/lotes/asignar': 'lote_asignar_usuario', // auditor: {lote_id, usuario_id}: quién hizo esa carga, cuando se identifica
+  'GET /api/mvm/historico': 'mvm_historico',        // ?anio: resultados mensuales en USD del tablero Power BI de MVM (2024-oct 2026)
 };
 
 // --- Neon por HTTP (sin dependencias) ---
