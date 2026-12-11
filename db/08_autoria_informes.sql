@@ -32,7 +32,7 @@ INSERT INTO lotes_carga(id, tipo, descripcion, responsable, fuente_original, cre
  (1, 'migracion',
   'Migración inicial: datos de cómo se llevaba el negocio antes del panel (movimientos de cajas, cash flow semanal, conceptos mensuales, presupuesto, cobertura de fuentes e IPC)',
   'Migración de datos (planillas anteriores)',
-  'Planillas de cajas (Base Emi, Base Vivi, Base Refishop, extracto bancario) y tablero Power BI de MVM Consultora',
+  'Planillas de cajas importadas (Caja Playa 1, Caja Playa 2, Caja Refishop), extracto bancario y tablero Power BI de MVM Consultora',
   '2026-12-08 12:50:00+00'),
  (2, 'informe',
   'Informe Ejecutivo Octubre 2026 de MVM Consultora, cargado tal como lo entregaron',

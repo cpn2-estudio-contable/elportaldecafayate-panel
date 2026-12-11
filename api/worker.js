@@ -29,6 +29,7 @@ const RUTAS = {
   'GET /api/lotes': 'lotes_listar',                 // auditor: lotes de migración/importación y cuántos datos tiene cada uno
   'POST /api/lotes/asignar': 'lote_asignar_usuario', // auditor: {lote_id, usuario_id}: quién hizo esa carga, cuando se identifica
   'GET /api/mvm/historico': 'mvm_historico',        // ?anio: resultados mensuales en USD del tablero Power BI de MVM (2024-oct 2026)
+  'GET /api/mvm/comparar': 'mvm_comparar',          // ?anio&mes: lo que calculaba MVM al lado de lo que calculamos nosotros
 };
 
 // --- Neon por HTTP (sin dependencias) ---

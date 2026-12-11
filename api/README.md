@@ -47,6 +47,7 @@ Operario: carga y ve lo suyo. Auditor: además revisa, define parámetros y gest
 | /api/informes | POST | auditor | `{anio, mes, titulo, emisor?, resumen?, secciones:[{titulo,texto}], indicadores:[{clave, etiqueta, valor, unidad, referencia?}], estado}` |
 | /api/lotes | GET | auditor | Lotes de migración/importación (quién figura como autor y cuántos datos tiene cada uno) |
 | /api/lotes/asignar | POST | auditor | `{lote_id, usuario_id}`: cuando se identifica quién hizo esa carga, pasa a figurar como autor |
+| /api/mvm/comparar | GET | reportes | `?anio&mes`: por mes, cada indicador de MVM al lado del nuestro (m³, precio y costo por m³, margen, fijos, punto de equilibrio, beneficio) con la diferencia |
 | /api/mvm/historico | GET | reportes | `?anio`: resultados mensuales en USD MEP del tablero Power BI de MVM (ene-2024 a oct-2026) y m³ por producto |
 
 
@@ -79,3 +80,8 @@ Del tablero Power BI publicado se importaron: `mvm_movimientos` (base consolidad
 `dolar_mep`, `ipm_mensual`, `mvm_ventas_m3`, `mvm_resultados` (medidas del tablero por mes; vista `mvm_resultados_mes`) y `mvm_cf_tablero`.
 Controlado contra el Informe Octubre 2026: neto acumulado Ene-Oct USD 57.833, USD 63/m³ (2025: 45), octubre -USD 11.147 (-4,49 %).
 No se mezclan con las tablas del panel. Para volver a importar: `DATABASE_URL=... python3 tools/powerbi_mvm.py` (reemplaza sólo el lote 3).
+
+## Volumen y comparación con MVM (`db/10_volumen_y_comparacion.sql`)
+`ventas_volumen` se completó con 29 meses del Power BI (fila "Combustibles (total)", lote 3): m³ de `mvm_ventas_m3`, venta = ingresos de combustible de la playa,
+costo = COMPRA COMBUSTIBLE. Con eso nuestro punto de equilibrio se calcula con nuestras fórmulas; `comparacion_mvm_mes` lo pone al lado del de MVM.
+No se fuerza que coincidan: la diferencia queda a la vista para revisar criterios (por ejemplo, qué es costo fijo).

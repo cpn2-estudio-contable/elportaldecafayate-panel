@@ -24,7 +24,8 @@ LOTE = 3
 MEDIDAS = [
     'Suma_m3', 'VENTAS', 'Ingresos', 'costos_variables', 'costos_fijos', 'utilidad bruta', 'margen_bruto', 'Impuestos',
     'beneficio_antes_impuestos', 'rentabilidad_antes_impuestos', 'beneficio_despues_impuestos', 'rentabilidad_despues_impuestos',
-    'punto_equilibrio_m3', 'punto_equilibrio_pesos', 'peso_costos_fijos', 'peso_costos_variables', 'precio_por_m3_corriente',
+    'punto_equilibrio_m3', 'punto_equilibrio_pesos', 'pv', 'cv', 'pv_dolar', 'cv_dolar',
+    'punto_equilibrio_anual_m3_dolar', 'punto_equilibrio_anual_dolar', 'peso_costos_fijos', 'peso_costos_variables', 'precio_por_m3_corriente',
     'Ingresos_dolar', 'ventas_dolar', 'costos_variables_dolar', 'costos_fijos_dolar', 'Impuestos_dolar', 'utilidad bruta dolar',
     'margen_bruto_dolar', 'beneficio_antes_impuestos_dolar', 'rentabilidad_antes_impuestos_dolar',
     'beneficio_despues_impuestos_dolar', 'rentabilidad_despues_impuestos_dolar', 'punto_equilibrio_dolar',
