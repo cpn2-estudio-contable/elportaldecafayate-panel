@@ -1,6 +1,7 @@
 import { WorkerMailer } from 'worker-mailer';
 import { analizar, asistente, dentroDelLimite, IAError, MAX_INSTRUCCION, MAX_TEXTO } from './ia.js';
 import { armarContexto } from './panel-contexto.js';
+import { leerCierrePDF, leerBancoExcel, limpiarFilas, asistenteOperario, MAX_PDF_BYTES } from './ia-carga.js';
 // API · El Portal de Cafayate (CPN²)
 // Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), ANTHROPIC_API_KEY (IA, ver ia.js).
 // Toda la lógica de usuarios vive en Neon (funciones auth_*); acá sólo se valida, se llama y se responde.
@@ -30,7 +31,19 @@ const RUTAS = {
   'POST /api/lotes/asignar': 'lote_asignar_usuario', // auditor: {lote_id, usuario_id}: quién hizo esa carga, cuando se identifica
   'GET /api/mvm/historico': 'mvm_historico',        // ?anio: resultados mensuales en USD del tablero Power BI de MVM (2024-oct 2026)
   'GET /api/mvm/comparar': 'mvm_comparar',          // ?anio&mes: lo que calculaba MVM al lado de lo que calculamos nosotros
+  // carga asistida por IA (db/12_carga_ia.sql): cierres de turno (PDF), bancos (Excel), stock y seguimiento de cobros
+  'GET /api/cargaia/inicio': 'cargaia_inicio',      // turnos, medios, productos, bancos, pendientes, stock y últimas cargas
+  'GET /api/operario/pendientes': 'operario_pendientes', // ?dias: qué cierres y extractos faltan
+  'POST /api/cierre/confirmar': 'cierre_confirmar', // {lectura_id, fecha, turno, ..., combustibles, cobros, gastos, otros_ingresos, cambios}
+  'GET /api/cierre/lista': 'cierre_listar',         // ?desde&hasta  |  ?id
+  'POST /api/cierre/anular': 'cierre_anular',       // {id, motivo}: los litros vuelven al stock
+  'GET /api/stock': 'stock_estado',
+  'POST /api/stock/movimiento': 'stock_movimiento', // {tipo: compra|medicion|ajuste, producto_id, fecha, litros, comprobante, observacion}
+  'POST /api/banco/confirmar': 'banco_confirmar',   // {lectura_id, banco, cuenta, reemplazar?, dias:[{fecha, saldo_inicial, saldo_final, grupos}], cambios}
+  'GET /api/banco/lista': 'banco_listar',           // ?desde&hasta&banco
+  'GET /api/seguimiento/cobros': 'seguimiento_cobros', // ?anio&mes: vendido (cierres) vs acreditado (bancos)
 };
+const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar']);   // admiten hasta 80 KB
 
 // --- Neon por HTTP (sin dependencias) ---
 async function sql(env, query, params = []) {
@@ -66,6 +79,9 @@ const dniOk = d => /^[0-9]{7,8}$/.test(String(d || ''));
 // período pedido (año y mes); por defecto el del tablero
 function periodo(a, m) {
   return { anio: Number.isInteger(+a) && +a >= 2020 && +a <= 2100 ? +a : 2026, mes: Number.isInteger(+m) && +m >= 1 && +m <= 12 ? +m : 9 };
+}
+async function sha256(bytes) {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
@@ -244,7 +260,7 @@ export default {
           datos = await body(req);
           if (!datos || typeof datos !== 'object' || Array.isArray(datos)) datos = {};
         }
-        if (JSON.stringify(datos).length > 20000) return resp(req, { ok: false, error: 'Datos demasiado grandes' }, 413);
+        if (JSON.stringify(datos).length > (RUTAS_GRANDES.has(req.method + ' ' + p) ? 80000 : 20000)) return resp(req, { ok: false, error: 'Datos demasiado grandes' }, 413);
         const r = await fn(env, `SELECT ${ruta}($1, $2::jsonb)`, [token(req), JSON.stringify(datos)]);
         return resp(req, r || { ok: false, error: 'Sin respuesta' }, r && r.error === 'Sin permiso' ? 403 : 200);
       }
@@ -260,6 +276,65 @@ export default {
         if (!u.puede_ver_reportes) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
         const anio = +url.searchParams.get('anio') || 2026, mes = +url.searchParams.get('mes') || 9;
         return resp(req, await fn(env, 'SELECT api_datos($1,$2)', [anio, mes]));
+      }
+
+      // ---------- carga con IA (operarios): leer el PDF del cierre, leer el Excel del banco, asistente de carga ----------
+      if ((p === '/api/ia/cierre' || p === '/api/ia/banco' || p === '/api/ia/operario') && req.method === 'POST') {
+        if (!u.puede_cargar) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
+        const idUsuario = u.id ?? u.usuario_id ?? u.dni;
+        if (!(await dentroDelLimite(env, [idUsuario != null && `u:${idUsuario}`, ip && `ip:${ip}`])))
+          return resp(req, { ok: false, error: 'Demasiados pedidos a la IA. Esperá un minuto y probá de nuevo.' }, 429);
+        const b = await body(req);
+        const tk = token(req);
+        try {
+          const inicio = await fn(env, 'SELECT cargaia_inicio($1, $2::jsonb)', [tk, '{}']);
+          if (!inicio || !inicio.ok) return resp(req, inicio || { ok: false, error: 'Sin respuesta' }, 403);
+
+          if (p === '/api/ia/operario') {
+            const q = String(b.q || '').trim();
+            if (!q) return resp(req, { ok: false, error: 'Escribí una pregunta' }, 400);
+            if (q.length > MAX_INSTRUCCION) return resp(req, { ok: false, error: `La pregunta supera ${MAX_INSTRUCCION} caracteres` }, 413);
+            const { usuario: _, ...estado } = inicio;
+            const r = await asistenteOperario(env, estado, b.historial, q, u.nombre);
+            return resp(req, { ok: true, a: r.respuesta, truncada: r.truncada });
+          }
+
+          const nombre = String(b.nombre || '').replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120);
+          let tipo, hash, leer;
+          if (p === '/api/ia/cierre') {
+            tipo = 'cierre_pdf';
+            const b64 = String(b.pdf || '').replace(/^data:[^,]*,/, '').replace(/\s/g, '');
+            if (!b64 || !/^[A-Za-z0-9+/]+=*$/.test(b64)) return resp(req, { ok: false, error: 'Subí el PDF del cierre' }, 400);
+            if (b64.length * 3 / 4 > MAX_PDF_BYTES) return resp(req, { ok: false, error: 'El PDF supera 8 MB' }, 413);
+            const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+            if (String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') return resp(req, { ok: false, error: 'El archivo no es un PDF' }, 400);
+            hash = await sha256(bytes);
+            leer = () => leerCierrePDF(env, b64, inicio);
+          } else {
+            tipo = 'banco_excel';
+            const banco = (inicio.bancos || []).find(x => x.codigo === b.banco);
+            if (!banco) return resp(req, { ok: false, error: 'Elegí el banco' }, 400);
+            const filas = limpiarFilas(b.filas);
+            hash = await sha256(new TextEncoder().encode(banco.codigo + JSON.stringify(filas)));
+            leer = () => leerBancoExcel(env, filas, { banco: banco.codigo, banco_nombre: banco.nombre, nombre });
+          }
+          // ¿ya se cargó este mismo archivo? Entonces no se gasta IA
+          const previa = await fn(env, 'SELECT ia_lectura_previa($1, $2::jsonb)', [tk, JSON.stringify({ tipo, hash })]);
+          if (previa && previa.ya_cargado) return resp(req, { ok: false, ya_cargado: previa.ya_cargado,
+            error: tipo === 'cierre_pdf' ? `Este PDF ya se cargó (${previa.ya_cargado.turno}, ${previa.ya_cargado.fecha}, por ${previa.ya_cargado.por}).`
+              : `Este Excel ya se cargó (${previa.ya_cargado.fecha}, por ${previa.ya_cargado.por}).` });
+
+          const { lectura, uso } = await leer();
+          const valido = tipo === 'cierre_pdf' ? !!lectura.es_cierre_turno : !!(lectura.es_extracto && lectura.dias.length);
+          if (tipo === 'banco_excel' && valido && ['nacion', 'macro'].includes(lectura.banco_detectado) && lectura.banco_detectado !== b.banco)
+            lectura.advertencias.unshift(`Elegiste ${b.banco === 'nacion' ? 'Banco Nación' : 'Banco Macro'} pero el archivo parece de ${lectura.banco_detectado === 'nacion' ? 'Banco Nación' : 'Banco Macro'}.`);
+          const reg = await fn(env, 'SELECT ia_lectura_registrar($1, $2::jsonb)', [tk, JSON.stringify({ tipo, nombre, hash, valido,
+            motivo: lectura.motivo || '', resultado: lectura, uso })]);
+          return resp(req, { ok: true, lectura_id: reg && reg.id, valido, lectura });
+        } catch (e) {
+          if (e instanceof IAError) return resp(req, { ok: false, error: e.message }, e.status);
+          throw e;
+        }
       }
 
       // ---------- IA (Claude). Modelo y tokens fijos en ia.js; nada de eso viene de la request ----------

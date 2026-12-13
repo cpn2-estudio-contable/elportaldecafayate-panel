@@ -193,15 +193,16 @@ export function sinDudas(t) {
     .filter((l, i, a) => l.trim() || (i && a[i - 1].trim())).join('\n').trim();
 }
 
-async function llamar(env, { system, messages }) {
+export async function llamar(env, { system, messages, maxTokens = CLAUDE_MAX_TOKENS, formato = null }) {
   if (!env.ANTHROPIC_API_KEY) throw new IAError(503, 'El servicio de IA no está configurado. Avisá al estudio.');
 
   // maxRetries: 0 -> el reintento lo controlamos acá (sólo red/5xx; un 429 no se reintenta para no gastar cupo)
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 60_000 });
   const params = {
     model: CLAUDE_MODEL,
-    max_tokens: CLAUDE_MAX_TOKENS,
-    output_config: { effort: 'low' },      // menos tokens de razonamiento, menor costo
+    max_tokens: maxTokens,
+    // effort bajo: menos tokens de razonamiento, menor costo. formato: JSON con esquema fijo (lecturas de PDF / Excel)
+    output_config: formato ? { effort: 'low', format: { type: 'json_schema', schema: formato } } : { effort: 'low' },
     system,
     messages,
   };

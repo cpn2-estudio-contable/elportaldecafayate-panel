@@ -85,3 +85,20 @@ No se mezclan con las tablas del panel. Para volver a importar: `DATABASE_URL=..
 `ventas_volumen` se completó con 29 meses del Power BI (fila "Combustibles (total)", lote 3): m³ de `mvm_ventas_m3`, venta = ingresos de combustible de la playa,
 costo = COMPRA COMBUSTIBLE. Con eso nuestro punto de equilibrio se calcula con nuestras fórmulas; `comparacion_mvm_mes` lo pone al lado del de MVM.
 No se fuerza que coincidan: la diferencia queda a la vista para revisar criterios (por ejemplo, qué es costo fijo).
+
+## Carga con IA para operarios (`db/12_carga_ia.sql` + `api/ia-carga.js` + `web/carga-ia.html`)
+Migración aditiva: correrla como `portal_owner` después de `11_fuentes_importadas.sql`. Pantalla: `carga-ia.html` (usa la sesión del portal; permiso `puede_cargar`).
+Los archivos **no se guardan**: sólo su huella sha-256 (para no cargar dos veces el mismo) y lo que leyó la IA (`ia_lecturas`), para comparar con lo confirmado.
+
+- **Cierre de turno (PDF)** `POST /api/ia/cierre {nombre, pdf(base64)}`: la IA (salida JSON con esquema fijo) dice si es un cierre de turno y lo deja precargado:
+  litros por producto, otros ingresos, cobros por medio (tarjetas por marca), gastos de caja y efectivo rendido. El operario edita y confirma con
+  `POST /api/cierre/confirmar`: se guarda en `cierres_turno` (+ `cierre_combustible`, `cierre_cobros`, `cierre_gastos`, `cierre_otros_ingresos`),
+  los litros se restan del stock (`stock_movimientos`) y lo que cambió respecto de la IA queda en `cambios`. Diferencia de caja mayor a `tolerancia_caja` → `observado`.
+- **Bancos (Excel)** `POST /api/ia/banco {banco, nombre, filas}`: el navegador abre el Excel (SheetJS) y manda las filas; la IA sólo reconoce columnas y
+  clasifica cada TIPO de movimiento (texto con los números como #); las sumas por día y grupo las hace `ia-carga.js` (exactas), con control
+  saldo inicial + créditos − débitos = saldo final. `POST /api/banco/confirmar` guarda totales en `banco_dias` + `banco_grupos` (no cada operación).
+- **Stock**: `GET /api/stock`, `POST /api/stock/movimiento {tipo: compra|medicion|ajuste, ...}`. Teórico = última medición + compras − ventas.
+- **Seguimiento de cobros** `GET /api/seguimiento/cobros?anio&mes`: vendido por medio en los cierres vs acreditado en bancos (global, por marca y por día).
+- **Asistente del operario** `POST /api/ia/operario {q, historial}` + `GET /api/operario/pendientes`: qué cierres (por turno) y extractos (días hábiles) faltan.
+- Parámetros nuevos en `parametros_carga`: `bancos_carga`, `plazos_acreditacion`, `tolerancia_caja`, `dias_control_carga`, `inicio_carga_ia`. Productos y sus alias del PDF: `productos_combustible`.
+- Cuando estén los PDF y Excel reales: ajustar `GUIA_CIERRE` / `GUIA_BANCO` en `api/ia-carga.js` y los alias de productos.

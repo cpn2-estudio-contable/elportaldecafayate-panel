@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carga con IA · CPN² · El Portal de Cafayate</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f4f5f7;--pn:#fff;--bd:#e8e9ee;--tx:#111322;--mu:#7a7f8c;--ac:#5b4ee6;--ac2:#3b82f6;--up:#16a34a;--dn:#e5484d;--wa:#d97706;--soft:#f1f0ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 Inter,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--pn);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:20}
+.top b{font-size:15px}.top .sp{flex:1}.top .who{color:var(--mu)}
+.top a,.lnk{color:var(--ac);text-decoration:none;background:none;border:0;cursor:pointer;padding:0}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+@media (max-width:1100px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:16px}
+.card+.card{margin-top:14px}
+h2{font-size:16px;margin:0 0 4px}h3{font-size:13.5px;margin:16px 0 8px}
+.sub{color:var(--mu);margin:0 0 14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{border:1px solid var(--bd);background:var(--pn);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600;display:flex;gap:6px;align-items:center}
+.tab.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.tab .n{background:var(--dn);color:#fff;border-radius:999px;font-size:11px;padding:0 6px}
+.view{display:none}.view.on{display:block}
+.drop{border:2px dashed #cfcbf7;border-radius:14px;background:#faf9ff;padding:30px;text-align:center;cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--ac);background:var(--soft)}
+.drop .ic{font-size:30px}.drop b{display:block;font-size:14.5px;margin:6px 0 2px}
+.drop small{color:var(--mu)}
+.btn{border:1px solid var(--ac);background:var(--ac);color:#fff;border-radius:10px;padding:9px 16px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.07)}.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.sec{background:#fff;color:var(--ac)}.btn.dn{background:#fff;color:var(--dn);border-color:#f3c2c4}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:120px}
+.fld label{font-size:11.5px;font-weight:600;color:#3a3f4b}
+input,select,textarea{border:1px solid var(--bd);border-radius:8px;padding:7px 9px;background:#fff;outline:0;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--ac);box-shadow:0 0 0 3px #ece9ff}
+input.num{text-align:right;font-variant-numeric:tabular-nums}
+.chg{background:#fff8e6!important;border-color:#f5c86b!important}
+.bad{border-color:var(--dn)!important;background:#fdecec!important}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--mu);text-align:left;font-weight:600;padding:6px;border-bottom:1px solid var(--bd)}
+td{padding:4px 6px;border-bottom:1px solid #f1f2f5;vertical-align:middle}
+td input,td select{width:100%}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700;border-bottom:0}
+.x{border:0;background:none;color:var(--mu);cursor:pointer;font-size:15px}.x:hover{color:var(--dn)}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:12.5px}
+.msg.err{background:#fdecec;color:#b42328}.msg.ok{background:#e9f9ef;color:#137a3a}.msg.inf{background:var(--soft);color:var(--ac)}.msg.wa{background:#fff6e5;color:#92510a}
+.msg ul{margin:4px 0 0;padding-left:18px}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}
+.pill.ok{background:#e9f9ef;color:var(--up)}.pill.dn{background:#fdecec;color:var(--dn)}.pill.wa{background:#fff6e5;color:var(--wa)}.pill.mu{background:#f1f2f5;color:var(--mu)}
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:12px 0}
+.ctrl div{border:1px solid var(--bd);border-radius:10px;padding:9px 11px}
+.ctrl small{display:block;color:var(--mu);font-size:11px}.ctrl b{font-size:14px;font-variant-numeric:tabular-nums}
+.ctrl .ok{border-color:#bfe8cc;background:#f3fcf6}.ctrl .dn{border-color:#f3c2c4;background:#fff6f6}.ctrl .wa{border-color:#f5dca8;background:#fffaf0}
+.prog{display:flex;flex-direction:column;gap:6px;margin:14px 0}
+.prog div{display:flex;gap:8px;align-items:center;color:var(--mu)}.prog div.on{color:var(--tx);font-weight:600}.prog div.ok{color:var(--up)}
+.spin{width:14px;height:14px;border:2px solid #d9d6fb;border-top-color:var(--ac);border-radius:50%;animation:g .8s linear infinite;display:inline-block}
+@keyframes g{to{transform:rotate(360deg)}}
+.bancos{display:flex;gap:10px;margin-bottom:12px}
+.bk{flex:1;border:1px solid var(--bd);border-radius:12px;padding:12px;cursor:pointer;background:#fff;text-align:left}
+.bk.on{border-color:var(--ac);box-shadow:0 0 0 3px #ece9ff}.bk b{display:block}.bk small{color:var(--mu)}
+.dia{border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+.dia h4{margin:0 0 8px;font-size:13.5px;display:flex;gap:8px;align-items:center}
+.stock{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.st{border:1px solid var(--bd);border-radius:12px;padding:12px}
+.st b{font-size:20px;display:block;font-variant-numeric:tabular-nums}.st small{color:var(--mu);display:block}
+.bar{height:6px;background:#f1f2f5;border-radius:6px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--ac)}
+.list{max-height:320px;overflow:auto}
+/* asistente */
+.asis{position:sticky;top:66px;align-self:start;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:14px 14px 0 0;margin:-16px -16px 12px;background:linear-gradient(135deg,#7c6ff0,#5b4ee6);color:#fff}
+.hd small{display:block;opacity:.85;font-size:11px;font-weight:400}
+.grid7{display:grid;grid-template-columns:62px repeat(var(--c),1fr);gap:3px;font-size:11px;align-items:center}
+.grid7 .h{color:var(--mu);font-weight:600;text-align:center}
+.grid7 .d{color:var(--mu)}
+.ch{border:0;border-radius:6px;padding:4px 0;text-align:center;font-weight:700;cursor:default}
+.ch.ok{background:#e9f9ef;color:var(--up)}.ch.no{background:#fdecec;color:var(--dn);cursor:pointer}.ch.no:hover{outline:2px solid var(--dn)}
+.ch.na{background:#f6f6f8;color:#c3c6cf}.ch.hoy{background:#f1f0ff;color:var(--ac);cursor:pointer}
+.chat{display:flex;flex-direction:column;height:430px}
+.msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.m{max-width:92%;padding:8px 11px;border-radius:12px;word-wrap:break-word}
+.m.u{align-self:flex-end;background:var(--ac);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.m.a{align-self:flex-start;background:#f7f7fb;border:1px solid var(--bd);border-bottom-left-radius:4px}
+.m.a p{margin:3px 0}.m.a ul{margin:3px 0;padding-left:18px}
+.m.e{background:#fdecec;color:#b42328}
+.sug{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.sug button{border:1px solid #d9d6fb;background:#faf9ff;color:var(--ac);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.ask{display:flex;gap:6px;margin-top:8px}.ask textarea{flex:1;resize:none;height:40px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111322;color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:99}
+.mu{color:var(--mu)}
+</style>
+</head>
+<body>
+<header class="top">
+ <b>CPN²</b><span class="mu">El Portal de Cafayate ·</span><b>Carga con IA</b>
+ <span class="sp"></span>
+ <span class="who" id="who"></span>
+ <a href="panel.html">Tablero</a>
+ <button class="lnk" id="salir">Salir</button>
+</header>
+
+<div class="wrap">
+ <main>
+  <nav class="tabs">
+   <button class="tab on" data-tab="cierre">📄 Cierre de turno <span class="n" id="n-cierre" hidden></span></button>
+   <button class="tab" data-tab="banco">🏦 Bancos <span class="n" id="n-banco" hidden></span></button>
+   <button class="tab" data-tab="stock">⛽ Stock</button>
+   <button class="tab" data-tab="seg">💳 Seguimiento de cobros</button>
+  </nav>
+
+  <!-- ================= CIERRE DE TURNO ================= -->
+  <section class="view on" id="v-cierre">
+   <div class="card">
+    <h2>Cierre de turno (PDF)</h2>
+    <p class="sub">Subí el PDF de la planilla del cierre. La IA controla que sea un cierre de turno y deja todo precargado: litros vendidos, cobros por medio, gastos y caja. Vos revisás, corregís si hace falta y confirmás.</p>
+    <div id="c-subir">
+     <label class="drop" id="c-drop"><input type="file" id="c-file" accept="application/pdf,.pdf" hidden>
+      <div class="ic">📄</div><b>Arrastrá el PDF acá o tocá para elegirlo</b><small>Un PDF por turno · hasta 8 MB</small></label>
+    </div>
+    <div class="prog" id="c-prog" hidden></div>
+    <div id="c-res"></div>
+   </div>
+   <div class="card">
+    <h3 style="margin-top:0">Últimos cierres cargados</h3>
+    <div class="list" id="c-ult"></div>
+   </div>
+  </section>
+
+  <!-- ================= BANCOS ================= -->
+  <section class="view" id="v-banco">
+   <div class="card">
+    <h2>Datos bancarios (Excel)</h2>
+    <p class="sub">Todos los días hábiles, subí el Excel de movimientos del día de cada banco, tal como lo descargás del home banking. La IA reconoce las columnas y agrupa los movimientos; se guardan sólo los totales por día y por grupo (el Excel no se guarda).</p>
+    <div class="bancos" id="b-bancos"></div>
+    <div class="row" style="margin-bottom:12px">
+     <div class="fld"><label for="b-cuenta">Cuenta (opcional)</label><input id="b-cuenta" placeholder="principal" maxlength="40"></div>
+    </div>
+    <label class="drop" id="b-drop"><input type="file" id="b-file" accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+     <div class="ic">📊</div><b>Arrastrá el Excel acá o tocá para elegirlo</b><small>.xls, .xlsx o .csv · el extracto de un día (o de pocos días)</small></label>
+    <div class="prog" id="b-prog" hidden></div>
+    <div id="b-res"></div>
+   </div>
+   <div class="card">
+    <h3 style="margin-top:0">Últimos días cargados</h3>
+    <div class="list" id="b-ult"></div>
+   </div>
+  </section>
+
+  <!-- ================= STOCK ================= -->
+  <section class="view" id="v-stock">
+   <div class="card">
+    <h2>Stock de combustible</h2>
+    <p class="sub">Stock teórico = última medición de tanque + compras − ventas de los cierres. Las ventas se descuentan solas al confirmar cada cierre.</p>
+    <div class="stock" id="s-cards"></div>
+   </div>
+   <div class="card">
+    <h3 style="margin-top:0">Cargar compra o medición</h3>
+    <div class="row">
+     <div class="fld"><label>Tipo</label><select id="s-tipo"><option value="compra">Compra (remito Refinor)</option><option value="medicion">Medición de tanque</option></select></div>
+     <div class="fld"><label>Producto</label><select id="s-prod"></select></div>
+     <div class="fld"><label>Fecha</label><input type="date" id="s-fecha"></div>
+     <div class="fld"><label>Litros</label><input class="num" id="s-litros" inputmode="decimal" placeholder="0"></div>
+     <div class="fld" id="s-remito-f"><label>N° de remito</label><input id="s-remito" maxlength="60"></div>
+     <div class="fld" style="flex:1"><label>Observación</label><input id="s-obs" maxlength="300"></div>
+     <button class="btn" id="s-guardar">Guardar</button>
+    </div>
+    <div id="s-msg"></div>
+    <h3>Últimas compras y mediciones</h3>
+    <div class="list" id="s-movs"></div>
+   </div>
+  </section>
+
+  <!-- ================= SEGUIMIENTO ================= -->
+  <section class="view" id="v-seg">
+   <div class="card">
+    <h2>Seguimiento de cobros</h2>
+    <p class="sub">Prueba global: lo vendido con tarjeta, QR y transferencia en los cierres contra lo que entró a los bancos. No se concilia operación por operación.</p>
+    <div class="row" style="margin-bottom:10px"><div class="fld"><label>Mes</label><input type="month" id="g-mes"></div></div>
+    <div id="g-res"></div>
+   </div>
+  </section>
+ </main>
+
+ <!-- ================= ASISTENTE ================= -->
+ <aside class="asis">
+  <div class="card">
+   <div class="hd"><span style="font-size:20px">✨</span><div><b>Asistente de carga</b><small>Qué falta cargar y cómo hacerlo</small></div></div>
+   <div id="a-resumen"></div>
+   <div id="a-grid"></div>
+  </div>
+  <div class="card chat">
+   <div class="msgs" id="a-msgs"></div>
+   <div class="sug" id="a-sug"></div>
+   <div class="ask"><textarea id="a-q" placeholder="Preguntale al asistente…" maxlength="2000"></textarea><button class="btn" id="a-env">Enviar</button></div>
+  </div>
+ </aside>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://localhost:8787' : 'https://api.elportaldecafayate.com.ar';
+const SHEETJS = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+const token = sessionStorage.getItem('cpn2_token');
+if (!token) location.href = 'index.html';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 2) => n == null || n === '' || isNaN(n) ? '—' : Number(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const pesos = n => n == null || isNaN(n) ? '—' : (n < 0 ? '-' : '') + '$ ' + fmt(Math.abs(n));
+const lts = n => n == null || isNaN(n) ? '—' : fmt(n, 0) + ' L';
+const num = v => { if (v === '' || v == null) return null; if (typeof v === 'number') return v;
+  let t = String(v).trim().replace(/[$\s]/g, ''); if (/,\d{1,2}$/.test(t) || /\.\d{3},/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/,/g, '');
+  const x = parseFloat(t); return isFinite(x) ? x : null; };
+const DIAS = ['', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const fdia = f => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); return `${DIAS[d.getDay() || 7]} ${d.getDate()}/${d.getMonth() + 1}`; };
+const GRUPO = { tarjetas: 'Tarjetas', qr_billeteras: 'QR / billeteras', transferencias_recibidas: 'Transferencias recibidas', depositos_efectivo: 'Depósitos de efectivo',
+  transferencias_enviadas: 'Transferencias enviadas', pago_combustible: 'Pago de combustible', sueldos: 'Sueldos', impuestos: 'Impuestos y retenciones',
+  comisiones_gastos: 'Comisiones y gastos', prestamos: 'Préstamos', debitos_automaticos: 'Débitos automáticos', cheques: 'Cheques',
+  otros_creditos: 'Otros créditos', otros_debitos: 'Otros débitos' };
+let INI = null, banco = null;
+
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 3200); }
+async function api(ruta, cuerpo, metodo) {
+  const r = await fetch(API + ruta, { method: metodo || (cuerpo ? 'POST' : 'GET'),
+    headers: { Authorization: 'Bearer ' + token, ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (r.status === 401 || j.cambiar || j.verificar_mail) { sessionStorage.removeItem('cpn2_token'); location.href = 'index.html'; throw new Error('sesión'); }
+  if (!j.ok && !j.error) j.error = 'No pudimos conectarnos. Probá de nuevo.';
+  return j;
+}
+const qs = o => '?' + new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== '')).toString();
+function prog(el, pasos, activo) { el.hidden = false;
+  el.innerHTML = pasos.map((p, i) => `<div class="${i < activo ? 'ok' : i === activo ? 'on' : ''}">${i < activo ? '✔' : i === activo ? '<span class="spin"></span>' : '○'} ${esc(p)}</div>`).join(''); }
+
+// ---------------- inicio ----------------
+async function cargarInicio() {
+  const j = await api('/api/cargaia/inicio');
+  if (!j.ok) { document.querySelector('main').innerHTML = `<div class="card"><div class="msg err">${esc(j.error)}</div></div>`; return; }
+  INI = j;
+  $('who').textContent = j.usuario.nombre || '';
+  pintarPendientes(j.pendientes); pintarUltCierres(j.ultimos_cierres); pintarUltBancos(j.ultimos_bancos); pintarStock(j.stock);
+  if (!banco) { banco = (j.bancos[0] || {}).codigo; pintarBancos(); }
+  $('s-prod').innerHTML = j.productos.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
+  $('s-fecha').value = $('s-fecha').value || j.hoy;
+  if (!$('g-mes').value) $('g-mes').value = String(j.hoy).slice(0, 7);
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => irA(t.dataset.tab));
+function irA(tab) {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
+  if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg();
+}
+$('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.href = 'index.html'; };
+
+// ---------------- pendientes (asistente) ----------------
+let objetivo = null;   // {tipo:'cierre', fecha, turno} | {tipo:'banco', fecha, banco}
+function pintarPendientes(p) {
+  const fc = p.faltan_cierres.length, fb = p.faltan_bancos.length;
+  $('n-cierre').hidden = !fc; $('n-cierre').textContent = fc; $('n-banco').hidden = !fb; $('n-banco').textContent = fb;
+  $('a-resumen').innerHTML = !fc && !fb ? `<div class="msg ok">✅ Está todo al día. ¡Bien!</div>`
+    : `<div class="msg wa"><b>Falta cargar:</b><ul>${fc ? `<li>${fc} cierre${fc > 1 ? 's' : ''} de turno</li>` : ''}${fb ? `<li>${fb} extracto${fb > 1 ? 's' : ''} bancario${fb > 1 ? 's' : ''}</li>` : ''}</ul>
+       <small>Tocá un casillero rojo para cargarlo.</small></div>`;
+  const turnos = INI.turnos, bancos = INI.bancos, cols = turnos.length + bancos.length;
+  const corto = t => (t.match(/\d+/) || [t[0]])[0];
+  let h = `<div class="grid7" style="--c:${cols}"><span></span>` + turnos.map(t => `<span class="h" title="${esc(t)}">T${esc(corto(t))}</span>`).join('') +
+    bancos.map(b => `<span class="h" title="${esc(b.nombre)}">${esc(b.nombre.replace(/banco\s*/i, '').slice(0, 3))}</span>`).join('');
+  for (const d of p.dias.slice(0, 10)) {
+    const hoy = d.fecha === p.hoy;
+    h += `<span class="d">${fdia(d.fecha)}</span>` +
+      d.turnos.map(t => `<button class="ch ${t.cargado ? 'ok' : hoy ? 'hoy' : 'no'}" title="${esc(t.turno)}" data-c="${d.fecha}|${esc(t.turno)}">${t.cargado ? '✓' : hoy ? '·' : '✕'}</button>`).join('') +
+      d.bancos.map(b => `<button class="ch ${b.cargado ? 'ok' : !b.habil ? 'na' : hoy ? 'hoy' : 'no'}" title="${esc(b.nombre)}" data-b="${d.fecha}|${esc(b.banco)}">${b.cargado ? '✓' : !b.habil ? '–' : hoy ? '·' : '✕'}</button>`).join('');
+  }
+  $('a-grid').innerHTML = h + `</div><p class="mu" style="font-size:11px;margin:8px 0 0">✓ cargado · ✕ falta · – no hábil · · hoy (todavía a tiempo)</p>`;
+  $('a-grid').querySelectorAll('.ch.no,.ch.hoy').forEach(b => b.onclick = () => {
+    if (b.dataset.c) { const [fecha, turno] = b.dataset.c.split('|'); objetivo = { tipo: 'cierre', fecha, turno }; irA('cierre');
+      toast(`Subí el PDF del cierre del ${fdia(fecha)} · ${turno}`); }
+    else { const [fecha, bk] = b.dataset.b.split('|'); objetivo = { tipo: 'banco', fecha, banco: bk }; banco = bk; pintarBancos(); irA('banco');
+      toast(`Subí el Excel de ${INI.bancos.find(x => x.codigo === bk).nombre} del ${fdia(fecha)}`); }
+  });
+}
+
+// ---------------- arrastrar y soltar ----------------
+function dropzone(zona, input, alSoltar) {
+  input.onchange = () => input.files[0] && alSoltar(input.files[0]);
+  zona.ondragover = e => { e.preventDefault(); zona.classList.add('over'); };
+  zona.ondragleave = () => zona.classList.remove('over');
+  zona.ondrop = e => { e.preventDefault(); zona.classList.remove('over'); e.dataTransfer.files[0] && alSoltar(e.dataTransfer.files[0]); };
+}
+
+// ================= CIERRE DE TURNO =================
+let C = null, CO = null, CO0 = null, CL = null;   // cierre en edición, base para resaltar cambios, lectura original de la IA, lectura_id
+dropzone($('c-drop'), $('c-file'), leerCierre);
+async function leerCierre(f) {
+  $('c-res').innerHTML = '';
+  if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return $('c-res').innerHTML = `<div class="msg err">El archivo tiene que ser un PDF.</div>`;
+  if (f.size > 8 * 1024 * 1024) return $('c-res').innerHTML = `<div class="msg err">El PDF supera 8 MB.</div>`;
+  const pasos = ['Subiendo el PDF', 'La IA controla que sea un cierre de turno', 'Leyendo litros, cobros, gastos y caja'];
+  prog($('c-prog'), pasos, 0); $('c-subir').hidden = true;
+  const b64 = await new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = mal; r.readAsDataURL(f); });
+  prog($('c-prog'), pasos, 1); const t = setTimeout(() => prog($('c-prog'), pasos, 2), 4000);
+  let j; try { j = await api('/api/ia/cierre', { nombre: f.name, pdf: b64 }); } catch (e) { j = { ok: false, error: 'No pudimos conectarnos. Probá de nuevo.' }; }
+  clearTimeout(t); $('c-prog').hidden = true; $('c-file').value = '';
+  if (!j.ok) { $('c-subir').hidden = false; return $('c-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`; }
+  const L = j.lectura;
+  if (!j.valido) { $('c-subir').hidden = false;
+    return $('c-res').innerHTML = `<div class="msg err"><b>Este PDF no parece un cierre de turno.</b><br>La IA lo leyó como: <i>${esc(L.tipo_documento || '—')}</i>.<br>${esc(L.motivo || '')}<br><br>Revisá que sea la planilla del cierre del turno y subila de nuevo.</div>`; }
+  CL = j.lectura_id;
+  CO = JSON.parse(JSON.stringify(L)); CO0 = JSON.parse(JSON.stringify(L));
+  C = JSON.parse(JSON.stringify(L));
+  if (objetivo && objetivo.tipo === 'cierre') { if (!C.fecha) C.fecha = objetivo.fecha; if (!C.turno) C.turno = objetivo.turno; }
+  C._nombre = f.name;
+  pintarCierre();
+}
+function inputC(path, tipo, extra = '') {
+  const v = get(C, path), o = get(CO, path), cambiado = JSON.stringify(v ?? null) !== JSON.stringify(o ?? null);
+  const val = tipo === 'num' ? (v == null ? '' : String(v).replace('.', ',')) : (v ?? '');
+  return `<input data-p="${path}" data-t="${tipo}" class="${tipo === 'num' ? 'num' : ''}${cambiado ? ' chg' : ''}" value="${esc(val)}" ${tipo === 'date' ? 'type="date"' : ''} ${tipo === 'num' ? 'inputmode="decimal"' : ''} ${extra}>`;
+}
+function selC(path, opciones, vacio) {
+  const v = get(C, path), o = get(CO, path), cambiado = String(v ?? '') !== String(o ?? '');
+  return `<select data-p="${path}" data-t="${typeof opciones[0]?.v === 'number' ? 'int' : 'txt'}" class="${cambiado ? 'chg' : ''} ${v == null || v === '' ? 'bad' : ''}">
+    <option value="">${esc(vacio)}</option>${opciones.map(x => `<option value="${esc(x.v)}" ${String(x.v) === String(v ?? '') ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select>`;
+}
+const get = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
+function set(o, p, v) { const k = p.split('.'); const u = k.pop(); k.reduce((a, x) => a[x], o)[u] = v; }
+
+function pintarCierre() {
+  const turnos = INI.turnos.map(t => ({ v: t, t })), prods = INI.productos.map(p => ({ v: p.id, t: p.nombre }));
+  const medios = [...new Set([...INI.medios_pago, 'Cuenta corriente / Remitos', 'Otro', ...C.cobros.map(c => c.medio)])].map(m => ({ v: m, t: m }));
+  const fila = (lista, i, celdas) => `<tr>${celdas}<td><button class="x" data-del="${lista}.${i}" title="Quitar">✕</button></td></tr>`;
+  const conf = { alta: 'ok', media: 'wa', baja: 'dn' }[C.confianza] || 'mu';
+  $('c-res').innerHTML = `
+   <div class="msg inf">📄 <b>${esc(C._nombre)}</b> · La IA lo reconoció como <b>${esc(C.tipo_documento || 'cierre de turno')}</b> · confianza <span class="pill ${conf}">${esc(C.confianza || '—')}</span>
+     <br><small>Revisá los datos. Lo que cambies queda resaltado en amarillo y se registra.</small></div>
+   ${C.advertencias.length ? `<div class="msg wa"><b>La IA te pide que revises:</b><ul>${C.advertencias.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
+   <div class="row">
+    <div class="fld"><label>Fecha</label>${inputC('fecha', 'date')}</div>
+    <div class="fld"><label>Turno ${C.turno_texto ? `<span class="mu">(PDF: ${esc(C.turno_texto)})</span>` : ''}</label>${selC('turno', turnos, 'Elegí el turno')}</div>
+    <div class="fld" style="flex:1"><label>Responsable</label>${inputC('responsable', 'txt')}</div>
+    <div class="fld"><label>N° de cierre</label>${inputC('numero_cierre', 'txt')}</div>
+    <div class="fld" style="width:80px"><label>Apertura</label>${inputC('hora_apertura', 'txt')}</div>
+    <div class="fld" style="width:80px"><label>Cierre</label>${inputC('hora_cierre', 'txt')}</div>
+   </div>
+   <h3>⛽ Combustible vendido <span class="mu" style="font-weight:400">(se descuenta del stock)</span></h3>
+   <table><thead><tr><th>Producto</th><th class="mu">En el PDF</th><th class="r">Litros</th><th class="r">Precio</th><th class="r">Importe</th><th></th></tr></thead><tbody>
+    ${C.combustibles.map((c, i) => fila('combustibles', i, `<td>${selC(`combustibles.${i}.producto_id`, prods, 'Elegí…')}</td><td class="mu">${esc(c.producto_texto || '')}</td>
+      <td>${inputC(`combustibles.${i}.litros`, 'num')}</td><td>${inputC(`combustibles.${i}.precio`, 'num')}</td><td>${inputC(`combustibles.${i}.importe`, 'num')}</td>`)).join('')}
+   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="combustibles">+ Agregar producto</button></td><td></td><td class="r" id="t-lit"></td><td></td><td class="r" id="t-comb"></td><td></td></tr></tfoot></table>
+   <h3>🛒 Otros ingresos del turno <span class="mu" style="font-weight:400">(tienda, lubricantes…)</span></h3>
+   <table><tbody>${C.otros_ingresos.map((c, i) => fila('otros_ingresos', i, `<td>${inputC(`otros_ingresos.${i}.concepto`, 'txt')}</td><td style="width:180px">${inputC(`otros_ingresos.${i}.importe`, 'num')}</td>`)).join('')}</tbody>
+   <tfoot><tr><td><button class="btn sec sm" data-add="otros_ingresos">+ Agregar</button></td><td class="r" id="t-otros"></td><td></td></tr></tfoot></table>
+   <h3>💳 Cobros por medio <span class="mu" style="font-weight:400">(tarjetas y transferencias se siguen hasta que entren al banco)</span></h3>
+   <table><thead><tr><th>Medio</th><th>Detalle (marca / lote / cliente)</th><th class="r">Cupones</th><th class="r">Importe</th><th></th></tr></thead><tbody>
+    ${C.cobros.map((c, i) => fila('cobros', i, `<td>${selC(`cobros.${i}.medio`, medios, 'Elegí…')}</td><td>${inputC(`cobros.${i}.detalle`, 'txt')}</td>
+      <td style="width:90px">${inputC(`cobros.${i}.cupones`, 'num')}</td><td style="width:170px">${inputC(`cobros.${i}.importe`, 'num')}</td>`)).join('')}
+   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="cobros">+ Agregar cobro</button></td><td></td><td></td><td class="r" id="t-cob"></td><td></td></tr></tfoot></table>
+   <h3>🧾 Gastos pagados con la caja del turno</h3>
+   <table><thead><tr><th>Concepto</th><th>Comprobante</th><th class="r">Importe</th><th></th></tr></thead><tbody>
+    ${C.gastos.map((c, i) => fila('gastos', i, `<td>${inputC(`gastos.${i}.concepto`, 'txt')}</td><td style="width:160px">${inputC(`gastos.${i}.comprobante`, 'txt')}</td><td style="width:170px">${inputC(`gastos.${i}.importe`, 'num')}</td>`)).join('')}
+   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="gastos">+ Agregar gasto</button></td><td></td><td class="r" id="t-gas"></td><td></td></tr></tfoot></table>
+   <h3>💵 Caja del turno</h3>
+   <div class="row">
+    <div class="fld"><label>Total vendido (según el cierre)</label>${inputC('total_ventas', 'num')}</div>
+    <div class="fld"><label>Efectivo que debía haber</label>${inputC('efectivo_esperado', 'num', 'placeholder="se calcula"')}</div>
+    <div class="fld"><label>Efectivo rendido / entregado</label>${inputC('efectivo_declarado', 'num')}</div>
+    <div class="fld" style="flex:1"><label>Observación</label>${inputC('observacion', 'txt', 'maxlength="500"')}</div>
+   </div>
+   <div class="ctrl" id="c-ctrl"></div>
+   <div class="row" style="justify-content:flex-end;margin-top:8px">
+    <button class="btn dn" id="c-desc">Descartar</button><button class="btn" id="c-conf">Confirmar cierre</button>
+   </div><div id="c-msg"></div>`;
+  const R = $('c-res');
+  R.querySelectorAll('[data-p]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const t = el.dataset.t; set(C, el.dataset.p, t === 'num' ? num(el.value) : t === 'int' ? (el.value ? +el.value : null) : el.value || null);
+    el.classList.toggle('chg', JSON.stringify(get(C, el.dataset.p) ?? null) !== JSON.stringify(get(CO, el.dataset.p) ?? null));
+    if (el.tagName === 'SELECT') el.classList.toggle('bad', !el.value);
+    controlesCierre();
+  }));
+  R.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const [l, i] = b.dataset.del.split('.'); C[l].splice(+i, 1); CO[l] && CO[l].splice(+i, 1); pintarCierre(); });
+  R.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const l = b.dataset.add;
+    C[l].push({ combustibles: { producto_id: null, producto_texto: '(agregado)', litros: null, precio: null, importe: null },
+      otros_ingresos: { concepto: '', importe: null }, cobros: { medio: '', detalle: '', cupones: null, importe: null },
+      gastos: { concepto: '', comprobante: '', importe: null } }[l]); pintarCierre(); });
+  $('c-desc').onclick = () => { C = null; $('c-res').innerHTML = ''; $('c-subir').hidden = false; };
+  $('c-conf').onclick = confirmarCierre;
+  controlesCierre();
+}
+const suma = (l, k) => l.reduce((t, x) => t + (num(x[k]) || 0), 0);
+function calcCierre() {
+  const comb = suma(C.combustibles, 'importe'), otros = suma(C.otros_ingresos, 'importe'), cob = suma(C.cobros, 'importe'), gas = suma(C.gastos, 'importe');
+  const efe = C.cobros.filter(c => /efectivo/i.test(c.medio || '')).reduce((t, c) => t + (num(c.importe) || 0), 0);
+  const esperado = C.efectivo_esperado != null ? C.efectivo_esperado : efe - gas;
+  return { comb, otros, cob, gas, lit: suma(C.combustibles, 'litros'), efe, esperado, ventas: C.total_ventas,
+    dif: C.efectivo_declarado != null ? C.efectivo_declarado - esperado : null };
+}
+function controlesCierre() {
+  const k = calcCierre(), tol = Number(INI.tolerancia_caja) || 500;
+  $('t-lit').textContent = lts(k.lit); $('t-comb').textContent = pesos(k.comb); $('t-otros').textContent = pesos(k.otros);
+  $('t-cob').textContent = pesos(k.cob); $('t-gas').textContent = pesos(k.gas);
+  const caja = (a, b) => a == null || b == null ? 'wa' : Math.abs(a - b) <= Math.max(1, Math.abs(a) * 0.005) ? 'ok' : 'dn';
+  const lineasMal = C.combustibles.filter(c => c.litros && c.precio && c.importe && Math.abs(c.litros * c.precio - c.importe) > Math.max(1, c.importe * 0.01)).length;
+  const sinProd = C.combustibles.some(c => !c.producto_id), sinMedio = C.cobros.some(c => !c.medio);
+  const yaCargado = INI.pendientes.dias.find(d => d.fecha === C.fecha)?.turnos.find(t => t.turno === C.turno)?.cargado;
+  const ctr = [
+    ['Ventas: combustible + otros', pesos(k.comb + k.otros) + (k.ventas != null ? ` / ${pesos(k.ventas)}` : ''), k.ventas == null ? 'wa' : caja(k.comb + k.otros, k.ventas)],
+    ['Cobros vs. total vendido', pesos(k.cob) + (k.ventas != null ? ` / ${pesos(k.ventas)}` : ''), k.ventas == null ? 'wa' : caja(k.cob, k.ventas)],
+    ['Litros × precio = importe', lineasMal ? `${lineasMal} línea${lineasMal > 1 ? 's' : ''} no cierra${lineasMal > 1 ? 'n' : ''}` : 'Cierra', lineasMal ? 'wa' : 'ok'],
+    ['Diferencia de caja', k.dif == null ? 'Falta el efectivo rendido' : pesos(k.dif) + (k.dif < 0 ? ' (faltante)' : k.dif > 0 ? ' (sobrante)' : ''),
+      k.dif == null ? 'wa' : Math.abs(k.dif) <= tol ? 'ok' : 'dn'],
+  ];
+  const errores = [];
+  if (!C.fecha) errores.push('Falta la fecha'); if (!C.turno) errores.push('Elegí el turno');
+  if (sinProd) errores.push('Elegí el producto de cada línea de combustible'); if (sinMedio) errores.push('Elegí el medio de cada cobro');
+  if (yaCargado) errores.push(`Ya hay un cierre cargado para ${fdia(C.fecha)} · ${C.turno}`);
+  if (C.fecha && C.fecha > INI.hoy) errores.push('La fecha no puede ser futura');
+  $('c-ctrl').innerHTML = ctr.map(([t, v, c]) => `<div class="${c}"><small>${esc(t)}</small><b>${c === 'ok' ? '✔ ' : c === 'dn' ? '⚠ ' : ''}${esc(v)}</b></div>`).join('') +
+    (errores.length ? `<div class="dn" style="grid-column:1/-1"><small>Antes de confirmar</small><b style="font-size:12.5px">${errores.map(esc).join(' · ')}</b></div>` : '');
+  $('c-conf').disabled = errores.length > 0;
+}
+function cambios(a, b, p = '') {    // rutas que difieren entre lo que leyó la IA y lo que se confirma
+  if (Array.isArray(a) || Array.isArray(b)) { const n = Math.max((a || []).length, (b || []).length), r = [];
+    for (let i = 0; i < n; i++) r.push(...cambios((a || [])[i], (b || [])[i], `${p}${i}.`)); return r; }
+  if (a && typeof a === 'object' || b && typeof b === 'object') return Object.keys({ ...a, ...b }).filter(k => !k.startsWith('_') && !['advertencias', 'motivo', 'confianza', 'tipo_documento', 'es_cierre_turno', 'turno_texto', 'producto_texto'].includes(k))
+    .flatMap(k => cambios((a || {})[k], (b || {})[k], `${p}${k}.`));
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (a ?? '') === (b ?? '') ? [] : [{ campo: p.slice(0, -1), ia: a ?? null, final: b ?? null }];
+}
+async function confirmarCierre() {
+  const k = calcCierre(), btn = $('c-conf'); btn.disabled = true; btn.textContent = 'Guardando…';
+  const dif = cambios(CO0, C).slice(0, 60);
+  const j = await api('/api/cierre/confirmar', { lectura_id: CL, fecha: C.fecha, turno: C.turno, responsable: C.responsable, numero_cierre: C.numero_cierre,
+    hora_apertura: C.hora_apertura, hora_cierre: C.hora_cierre, total_ventas: C.total_ventas, efectivo_esperado: k.esperado,
+    efectivo_declarado: C.efectivo_declarado, observacion: C.observacion, combustibles: C.combustibles, cobros: C.cobros,
+    gastos: C.gastos, otros_ingresos: C.otros_ingresos, cambios: dif });
+  btn.textContent = 'Confirmar cierre';
+  if (!j.ok) { btn.disabled = false; return $('c-msg').innerHTML = `<div class="msg err">${esc(j.error)}</div>`; }
+  $('c-res').innerHTML = `<div class="msg ok">✅ Cierre del ${fdia(C.fecha)} · ${esc(C.turno)} guardado${j.estado === 'observado' ? ' — <b>quedó observado</b> para el auditor' : ''}. ${lts(k.lit)} descontados del stock.
+    ${j.alertas && j.alertas.length ? `<ul>${j.alertas.map(a => `<li>${esc(a.msg)}</li>`).join('')}</ul>` : ''}</div>`;
+  $('c-subir').hidden = false; C = null; objetivo = null; cargarInicio();
+}
+function pintarUltCierres(l) {
+  $('c-ult').innerHTML = !l.length ? '<p class="mu">Todavía no hay cierres cargados.</p>' :
+    `<table><thead><tr><th>Fecha</th><th>Turno</th><th>Responsable</th><th class="r">Litros</th><th class="r">Vendido</th><th class="r">Dif. caja</th><th>Estado</th><th></th></tr></thead><tbody>` +
+    l.map(c => `<tr><td>${fdia(c.fecha)}</td><td>${esc(c.turno)}</td><td>${esc(c.responsable || '—')}</td><td class="r">${lts(c.litros)}</td><td class="r">${pesos(c.total_ventas)}</td>
+      <td class="r">${pesos(c.diferencia_caja)}</td><td><span class="pill ${c.estado === 'observado' ? 'wa' : 'ok'}">${esc(c.estado)}</span>${c.editado ? ' <span class="pill mu" title="Se corrigió algo de lo que leyó la IA">editado</span>' : ''}</td>
+      <td><button class="btn dn sm" data-anular="${c.id}">Anular</button></td></tr>`).join('') + '</tbody></table>';
+  $('c-ult').querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
+    const motivo = prompt('¿Por qué anulás este cierre? (los litros vuelven al stock)'); if (!motivo) return;
+    const j = await api('/api/cierre/anular', { id: +b.dataset.anular, motivo });
+    toast(j.ok ? 'Cierre anulado' : j.error); if (j.ok) cargarInicio();
+  });
+}
+
+// ================= BANCOS =================
+let B = null, BO = null, BL = null;
+function pintarBancos() {
+  $('b-bancos').innerHTML = INI.bancos.map(b => `<button class="bk ${b.codigo === banco ? 'on' : ''}" data-bk="${esc(b.codigo)}"><b>🏦 ${esc(b.nombre)}</b>
+    <small>${INI.pendientes.faltan_bancos.filter(f => f.banco === b.codigo).length || 'Sin'} día(s) pendiente(s)</small></button>`).join('');
+  $('b-bancos').querySelectorAll('.bk').forEach(x => x.onclick = () => { banco = x.dataset.bk; pintarBancos(); });
+}
+dropzone($('b-drop'), $('b-file'), leerBanco);
+function cargarSheetJS() { return window.XLSX ? Promise.resolve() : new Promise((ok, mal) => { const s = document.createElement('script'); s.src = SHEETJS; s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar el lector de Excel')); document.head.appendChild(s); }); }
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function leerBanco(f) {
+  $('b-res').innerHTML = '';
+  if (!banco) return $('b-res').innerHTML = `<div class="msg err">Elegí el banco.</div>`;
+  if (!/\.(xlsx?|csv)$/i.test(f.name)) return $('b-res').innerHTML = `<div class="msg err">Subí el Excel (.xls, .xlsx o .csv) tal como lo bajaste del banco.</div>`;
+  if (f.size > 10 * 1024 * 1024) return $('b-res').innerHTML = `<div class="msg err">El archivo supera 10 MB.</div>`;
+  const pasos = ['Abriendo el Excel en tu equipo', 'La IA reconoce las columnas y clasifica los movimientos', 'Sumando por día y por grupo'];
+  prog($('b-prog'), pasos, 0);
+  let filas;
+  try {
+    await cargarSheetJS();
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+    // la hoja con más filas
+    const hojas = wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false }));
+    filas = hojas.sort((a, b) => b.length - a.length)[0] || [];
+    filas = filas.map(r => r.map(c => c instanceof Date ? iso(c) : typeof c === 'string' ? c.trim() : c));
+    while (filas.length && filas[filas.length - 1].every(c => c == null || c === '')) filas.pop();
+  } catch (e) { $('b-prog').hidden = true; return $('b-res').innerHTML = `<div class="msg err">No pudimos abrir el archivo: ${esc(e.message)}</div>`; }
+  if (!filas.length) { $('b-prog').hidden = true; return $('b-res').innerHTML = `<div class="msg err">El Excel está vacío.</div>`; }
+  prog($('b-prog'), pasos, 1); const t = setTimeout(() => prog($('b-prog'), pasos, 2), 5000);
+  let j; try { j = await api('/api/ia/banco', { banco, nombre: f.name, filas }); } catch { j = { ok: false, error: 'No pudimos conectarnos. Probá de nuevo.' }; }
+  clearTimeout(t); $('b-prog').hidden = true; $('b-file').value = '';
+  if (!j.ok) return $('b-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  const L = j.lectura;
+  if (!j.valido) return $('b-res').innerHTML = `<div class="msg err"><b>Este archivo no parece un extracto bancario con movimientos.</b><br>${esc(L.motivo || '')}
+    ${L.advertencias.length ? `<ul>${L.advertencias.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</div>`;
+  BL = j.lectura_id; BO = JSON.parse(JSON.stringify(L)); B = JSON.parse(JSON.stringify(L)); B._nombre = f.name;
+  if (L.cuenta && !$('b-cuenta').value) $('b-cuenta').value = String(L.cuenta).slice(0, 40);
+  pintarBanco();
+}
+function pintarBanco() {
+  const grupos = INI.grupos_banco.map(g => `<option value="${g}">${esc(GRUPO[g] || g)}</option>`).join('');
+  const nb = (INI.bancos.find(b => b.codigo === banco) || {}).nombre;
+  $('b-res').innerHTML = `
+   <div class="msg inf">📊 <b>${esc(B._nombre)}</b> · ${esc(nb)} · ${B.filas_leidas} movimientos en ${B.dias.length} día(s)</div>
+   ${B.advertencias.length ? `<div class="msg wa"><b>Revisá:</b><ul>${B.advertencias.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
+   ${B.sin_clasificar.length ? `<div class="msg wa"><b>Movimientos que la IA no pudo clasificar</b> (quedaron en "otros"; cambiá el grupo abajo si sabés qué son):<ul>
+     ${B.sin_clasificar.map(s => `<li>${esc(s.texto)} · ${s.cantidad} mov. · ${pesos(s.importe)}</li>`).join('')}</ul></div>` : ''}
+   ${B.dias.map((d, di) => `<div class="dia"><h4>${fdia(d.fecha)} <span class="mu" style="font-weight:400">${esc(d.fecha)}</span> <span id="ctl-${di}"></span></h4>
+     <div class="row" style="margin-bottom:8px">
+      <div class="fld"><label>Saldo inicial</label><input class="num" data-b="${di}.saldo_inicial" value="${d.saldo_inicial == null ? '' : String(d.saldo_inicial).replace('.', ',')}"></div>
+      <div class="fld"><label>Saldo final</label><input class="num" data-b="${di}.saldo_final" value="${d.saldo_final == null ? '' : String(d.saldo_final).replace('.', ',')}"></div>
+     </div>
+     <table><thead><tr><th>Grupo</th><th>Detalle</th><th class="r">Cant.</th><th class="r">Créditos</th><th class="r">Débitos</th><th></th></tr></thead><tbody>
+     ${d.grupos.map((g, gi) => `<tr><td><select data-g="${di}.${gi}.grupo">${grupos.replace(`value="${g.grupo}"`, `value="${g.grupo}" selected`)}</select></td>
+       <td><input data-g="${di}.${gi}.subgrupo" value="${esc(g.subgrupo)}"></td>
+       <td style="width:70px"><input class="num" data-g="${di}.${gi}.cantidad" value="${g.cantidad}"></td>
+       <td style="width:150px"><input class="num" data-g="${di}.${gi}.creditos" value="${String(g.creditos).replace('.', ',')}"></td>
+       <td style="width:150px"><input class="num" data-g="${di}.${gi}.debitos" value="${String(g.debitos).replace('.', ',')}"></td>
+       <td><button class="x" data-gdel="${di}.${gi}">✕</button></td></tr>`).join('')}
+     </tbody><tfoot><tr><td><button class="btn sec sm" data-gadd="${di}">+ Agregar grupo</button></td><td></td><td></td><td class="r" id="tc-${di}"></td><td class="r" id="td-${di}"></td><td></td></tr></tfoot></table></div>`).join('')}
+   <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" id="b-reemp"> Si algún día ya estaba cargado, reemplazarlo</label>
+   <div class="row" style="justify-content:flex-end"><button class="btn dn" id="b-desc">Descartar</button><button class="btn" id="b-conf">Confirmar totales</button></div><div id="b-msg"></div>`;
+  const R = $('b-res');
+  R.querySelectorAll('[data-g]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const [di, gi, k] = el.dataset.g.split('.'); const g = B.dias[di].grupos[gi];
+    g[k] = k === 'grupo' || k === 'subgrupo' ? el.value : k === 'cantidad' ? parseInt(el.value) || 0 : Math.abs(num(el.value) || 0);
+    el.classList.add('chg'); controlesBanco(); }));
+  R.querySelectorAll('[data-b]').forEach(el => el.addEventListener('input', () => { const [di, k] = el.dataset.b.split('.'); B.dias[di][k] = num(el.value); el.classList.add('chg'); controlesBanco(); }));
+  R.querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => { const [di, gi] = b.dataset.gdel.split('.'); B.dias[di].grupos.splice(gi, 1); pintarBanco(); });
+  R.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => { B.dias[b.dataset.gadd].grupos.push({ grupo: 'otros_debitos', subgrupo: '', creditos: 0, debitos: 0, cantidad: 0 }); pintarBanco(); });
+  $('b-desc').onclick = () => { B = null; $('b-res').innerHTML = ''; };
+  $('b-conf').onclick = confirmarBanco;
+  controlesBanco();
+}
+function controlesBanco() {
+  B.dias.forEach((d, di) => {
+    const c = d.grupos.reduce((t, g) => t + (+g.creditos || 0), 0), db = d.grupos.reduce((t, g) => t + (+g.debitos || 0), 0);
+    $('tc-' + di).textContent = pesos(c); $('td-' + di).textContent = pesos(db);
+    const dif = d.saldo_inicial != null && d.saldo_final != null ? Math.round((d.saldo_inicial + c - db - d.saldo_final) * 100) / 100 : null;
+    const ya = INI.pendientes.dias.find(x => x.fecha === d.fecha)?.bancos.find(x => x.banco === banco)?.cargado;
+    $('ctl-' + di).innerHTML = (dif == null ? '<span class="pill wa">sin saldos para controlar</span>' : Math.abs(dif) < 0.01 ? '<span class="pill ok">✔ el saldo cierra</span>'
+      : `<span class="pill dn">⚠ el saldo no cierra por ${pesos(dif)}</span>`) + (ya ? ' <span class="pill wa">ya estaba cargado</span>' : '');
+  });
+}
+async function confirmarBanco() {
+  const btn = $('b-conf'); btn.disabled = true; btn.textContent = 'Guardando…';
+  const ed = JSON.stringify(B.dias) !== JSON.stringify(BO.dias);
+  const j = await api('/api/banco/confirmar', { lectura_id: BL, banco, cuenta: $('b-cuenta').value.trim(), reemplazar: $('b-reemp').checked,
+    dias: B.dias.map(d => ({ fecha: d.fecha, saldo_inicial: d.saldo_inicial, saldo_final: d.saldo_final, grupos: d.grupos })),
+    cambios: ed ? [{ campo: 'dias', nota: 'el operario corrigió grupos o saldos' }] : [] });
+  btn.disabled = false; btn.textContent = 'Confirmar totales';
+  if (!j.ok) return $('b-msg').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  $('b-res').innerHTML = `<div class="msg ok">✅ Se guardaron los totales de ${j.dias} día(s).</div>`; B = null; objetivo = null; cargarInicio();
+}
+function pintarUltBancos(l) {
+  const nb = c => (INI.bancos.find(b => b.codigo === c) || {}).nombre || c;
+  $('b-ult').innerHTML = !l.length ? '<p class="mu">Todavía no hay extractos cargados.</p>' :
+    `<table><thead><tr><th>Fecha</th><th>Banco</th><th>Cuenta</th><th class="r">Créditos</th><th class="r">Débitos</th><th class="r">Saldo final</th><th class="r">Mov.</th></tr></thead><tbody>` +
+    l.map(d => `<tr><td>${fdia(d.fecha)}</td><td>${esc(nb(d.banco))}</td><td>${esc(d.cuenta)}</td><td class="r">${pesos(d.creditos)}</td><td class="r">${pesos(d.debitos)}</td><td class="r">${pesos(d.saldo_final)}</td><td class="r">${d.movimientos}</td></tr>`).join('') + '</tbody></table>';
+}
+
+// ================= STOCK =================
+function pintarStock(st) {
+  $('s-cards').innerHTML = st.map(p => {
+    const dia = p.ventas_7d / 7, aut = p.teorico != null && dia > 0 ? p.teorico / dia : null;
+    const pct = p.capacidad && p.teorico != null ? Math.max(0, Math.min(100, p.teorico / p.capacidad * 100)) : null;
+    const bajo = p.minimo != null && p.teorico != null && p.teorico < p.minimo;
+    return `<div class="st"><small>${esc(p.producto)}</small><b style="color:${bajo ? 'var(--dn)' : 'inherit'}">${p.teorico == null ? '—' : lts(p.teorico)}</b>
+      ${pct != null ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+      <small>${p.medicion_fecha ? `Medición ${fdia(p.medicion_fecha)}: ${lts(p.medicion_litros)}` : 'Falta una medición inicial de tanque'}</small>
+      <small>+ compras ${lts(p.compras)} · − ventas ${lts(Math.abs(p.ventas))}</small>
+      <small>Promedio ${lts(dia)}/día${aut != null ? ` · alcanza ~${fmt(aut, 1)} días` : ''}</small></div>`; }).join('');
+}
+async function cargarStock() {
+  const j = await api('/api/stock'); if (!j.ok) return;
+  pintarStock(j.stock);
+  $('s-movs').innerHTML = !j.movimientos.length ? '<p class="mu">Sin compras ni mediciones cargadas.</p>' :
+    `<table><thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th class="r">Litros</th><th>Remito</th><th>Obs.</th><th>Cargó</th></tr></thead><tbody>` +
+    j.movimientos.map(m => `<tr><td>${fdia(m.fecha)}</td><td>${esc(m.producto)}</td><td>${esc(m.tipo)}</td><td class="r">${lts(m.litros)}</td><td>${esc(m.comprobante || '')}</td><td>${esc(m.observacion || '')}</td><td>${esc(m.por)}</td></tr>`).join('') + '</tbody></table>';
+}
+$('s-tipo').onchange = () => $('s-remito-f').hidden = $('s-tipo').value !== 'compra';
+$('s-guardar').onclick = async () => {
+  const j = await api('/api/stock/movimiento', { tipo: $('s-tipo').value, producto_id: +$('s-prod').value, fecha: $('s-fecha').value,
+    litros: num($('s-litros').value), comprobante: $('s-remito').value, observacion: $('s-obs').value });
+  $('s-msg').innerHTML = `<div class="msg ${j.ok ? 'ok' : 'err'}">${j.ok ? '✅ Guardado' : esc(j.error)}</div>`;
+  if (j.ok) { $('s-litros').value = $('s-remito').value = $('s-obs').value = ''; cargarStock(); }
+};
+
+// ================= SEGUIMIENTO DE COBROS =================
+$('g-mes').onchange = cargarSeg;
+async function cargarSeg() {
+  const [anio, mes] = ($('g-mes').value || '').split('-');
+  $('g-res').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  const j = await api('/api/seguimiento/cobros' + qs({ anio, mes })); if (!j.ok) return $('g-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  const nomMedio = m => m === 'tarjetas' ? 'Tarjetas (débito y crédito)' : m === 'Efectivo' ? 'Efectivo → depósitos' : m;
+  const ac = j.a_cobrar, saldo = ac.vendido - ac.acreditado;
+  $('g-res').innerHTML = `
+   <div class="ctrl">
+    <div class="${saldo > 0 ? 'wa' : 'ok'}"><small>Tarjetas a cobrar (vendido − acreditado${ac.desde ? ` desde ${fdia(ac.desde)}` : ''})</small><b>${pesos(saldo)}</b></div>
+    <div><small>Vendido con tarjeta</small><b>${pesos(ac.vendido)}</b></div><div><small>Acreditado en bancos</small><b>${pesos(ac.acreditado)}</b></div>
+   </div>
+   <h3>Por medio de cobro — ${esc(j.mes)}/${esc(j.anio)}</h3>
+   <table><thead><tr><th>Medio</th><th class="r">Vendido (cierres)</th><th class="r">Entró al banco</th><th class="r">Diferencia</th><th class="r">Cupones</th></tr></thead><tbody>
+   ${j.medios.map(m => `<tr><td>${esc(nomMedio(m.medio))}</td><td class="r">${pesos(m.vendido)}</td><td class="r">${pesos(m.acreditado)}</td>
+     <td class="r" style="color:${m.diferencia < 0 && m.medio !== 'Efectivo' ? 'var(--dn)' : 'inherit'}">${pesos(m.diferencia)}</td><td class="r">${m.cupones || ''}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">Sin datos del mes</td></tr>'}
+   </tbody></table>
+   <h3>Tarjetas por marca</h3>
+   <table><thead><tr><th>Marca</th><th>Tipo</th><th class="r">Vendido</th><th class="r">Acreditado</th><th class="r">Descuentos en liquidación</th><th class="r">Pendiente</th></tr></thead><tbody>
+   ${j.tarjetas.map(t => `<tr><td>${esc(t.marca)}</td><td>${esc(t.medio || '')}</td><td class="r">${pesos(t.vendido)}</td><td class="r">${pesos(t.acreditado)}</td><td class="r">${pesos(t.descuentos)}</td>
+     <td class="r">${pesos(t.vendido - t.acreditado)}</td></tr>`).join('') || '<tr><td colspan="6" class="mu">Sin ventas con tarjeta en el mes</td></tr>'}
+   </tbody></table>
+   <h3>Día por día</h3>
+   <table><thead><tr><th>Día</th><th class="r">Transf. vendidas</th><th class="r">Transf. recibidas</th><th class="r">Tarjeta vendida</th><th class="r">Tarjeta acreditada</th><th>Cargas</th></tr></thead><tbody>
+   ${j.dias.filter(d => d.cierres || d.bancos || d.transf_banco || d.tarjeta_banco).reverse().map(d => { const tdif = d.transf_banco - d.transf_vendido;
+     return `<tr><td>${fdia(d.fecha)}</td><td class="r">${pesos(d.transf_vendido)}</td><td class="r" style="color:${Math.abs(tdif) > 1 && d.bancos ? 'var(--wa)' : 'inherit'}">${pesos(d.transf_banco)}</td>
+     <td class="r">${pesos(d.tarjeta_vendido)}</td><td class="r">${pesos(d.tarjeta_banco)}</td>
+     <td><span class="pill ${d.cierres >= INI.turnos.length ? 'ok' : 'wa'}">${d.cierres} cierres</span> <span class="pill ${d.bancos >= INI.bancos.length ? 'ok' : 'mu'}">${d.bancos} bancos</span></td></tr>`; }).join('')}
+   </tbody></table>
+   <p class="mu" style="font-size:11.5px">Plazos de acreditación usados: ${Object.entries(j.plazos || {}).map(([k, v]) => `${esc(k)} ${v} día(s)`).join(' · ')}. Las transferencias del día se cruzan con lo recibido ese mismo día en los bancos.</p>`;
+}
+
+// ================= ASISTENTE (chat) =================
+const HIST = 'cpn2_asis_carga'; let hist = []; try { hist = JSON.parse(sessionStorage.getItem(HIST) || '[]'); } catch {}
+const SUG = ['¿Qué me falta cargar?', '¿Cómo subo el cierre de turno?', '¿Cómo bajo el Excel de Banco Macro?', '¿Cómo cargo una compra de combustible?'];
+function md(t) {
+  const lineas = esc(t).split('\n'); let h = '', ul = false;
+  for (let l of lineas) { l = l.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    if (/^\s*[•\-*]\s+/.test(l)) { if (!ul) { h += '<ul>'; ul = true; } h += '<li>' + l.replace(/^\s*[•\-*]\s+/, '') + '</li>'; }
+    else { if (ul) { h += '</ul>'; ul = false; } if (l.trim()) h += '<p>' + l + '</p>'; } }
+  return h + (ul ? '</ul>' : '');
+}
+function pintarChat(seguir) {
+  $('a-msgs').innerHTML = (hist.length ? '' : `<div class="m a"><p>¡Hola${INI ? ' ' + esc((INI.usuario.nombre || '').split(' ')[0]) : ''}! Soy tu asistente de carga. Te digo qué falta cargar cada día y cómo subir cada cosa. 👇</p></div>`) +
+    hist.map(m => m.rol === 'usuario' ? `<div class="m u">${esc(m.texto)}</div>` : m.rol === 'error' ? `<div class="m e">${esc(m.texto)}</div>` : `<div class="m a">${md(m.texto)}</div>`).join('');
+  $('a-sug').innerHTML = (seguir || (hist.length ? [] : SUG)).map(s => `<button>${esc(s)}</button>`).join('');
+  $('a-sug').querySelectorAll('button').forEach(b => b.onclick = () => preguntar(b.textContent));
+  $('a-msgs').scrollTop = 1e9;
+}
+async function preguntar(q) {
+  q = (q || '').trim(); if (!q || preguntar.on) return; preguntar.on = true;
+  const previo = hist.filter(m => m.rol !== 'error').slice(-12);
+  hist.push({ rol: 'usuario', texto: q }); $('a-q').value = ''; pintarChat([]);
+  $('a-msgs').insertAdjacentHTML('beforeend', '<div class="m a" id="a-esp"><span class="spin"></span></div>'); $('a-msgs').scrollTop = 1e9;
+  let j; try { j = await api('/api/ia/operario', { q, historial: previo }); } catch { j = { ok: false, error: 'No pudimos conectarnos.' }; }
+  preguntar.on = false;
+  let seguir = [];
+  if (j.ok) { let t = j.a || ''; const m = t.match(/\n?SEGUIR:\s*(.+)\s*$/); if (m) { seguir = m[1].split('|').map(s => s.trim()).filter(Boolean).slice(0, 3); t = t.slice(0, m.index).trim(); }
+    hist.push({ rol: 'asistente', texto: t }); } else hist.push({ rol: 'error', texto: j.error });
+  hist = hist.slice(-30); sessionStorage.setItem(HIST, JSON.stringify(hist)); pintarChat(seguir);
+}
+$('a-env').onclick = () => preguntar($('a-q').value);
+$('a-q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); preguntar($('a-q').value); } };
+
+cargarInicio().then(() => pintarChat());
+</script>
+</body>
+</html>
