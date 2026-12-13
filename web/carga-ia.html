@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Carga con IA · CPN² · El Portal de Cafayate</title>
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icono-180.png">
 <style>
 :root{--bg:#f4f5f7;--pn:#fff;--bd:#e8e9ee;--tx:#111322;--mu:#7a7f8c;--ac:#5b4ee6;--ac2:#3b82f6;--up:#16a34a;--dn:#e5484d;--wa:#d97706;--soft:#f1f0ff}
 *{box-sizing:border-box}
@@ -15,7 +16,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top b{font-size:15px}.top .sp{flex:1}.top .who{color:var(--mu)}
 .top a,.lnk{color:var(--ac);text-decoration:none;background:none;border:0;cursor:pointer;padding:0}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:14px;max-width:1500px;margin:0 auto}
-@media (max-width:1100px){.wrap{grid-template-columns:1fr}}
+@media (max-width:1100px){.wrap{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:16px}
 .card+.card{margin-top:14px}
 h2{font-size:16px;margin:0 0 4px}h3{font-size:13.5px;margin:16px 0 8px}
@@ -93,6 +94,9 @@ tfoot td{font-weight:700;border-bottom:0}
 .ask{display:flex;gap:6px;margin-top:8px}.ask textarea{flex:1;resize:none;height:40px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111322;color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:99}
 .mu{color:var(--mu)}
+@media (max-width:1100px){.asis{position:static}}
+@media (max-width:700px){.wrap{padding:8px;gap:10px}.card{padding:12px}.top{padding:10px 12px;gap:10px}.top>.mu,.top .who{display:none}
+ table{display:block;overflow-x:auto;white-space:nowrap}td input,td select{min-width:110px}.bancos{flex-direction:column}.drop{padding:22px}}
 </style>
 </head>
 <body>
@@ -100,7 +104,7 @@ tfoot td{font-weight:700;border-bottom:0}
  <b>CPN²</b><span class="mu">El Portal de Cafayate ·</span><b>Carga con IA</b>
  <span class="sp"></span>
  <span class="who" id="who"></span>
- <a href="panel.html">Tablero</a>
+ <a href="carga.html">← Carga manual</a>
  <button class="lnk" id="salir">Salir</button>
 </header>
 
@@ -206,7 +210,7 @@ tfoot td{font-weight:700;border-bottom:0}
 const API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://localhost:8787' : 'https://api.elportaldecafayate.com.ar';
 const SHEETJS = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 const token = sessionStorage.getItem('cpn2_token');
-if (!token) location.href = 'index.html';
+if (!token) location.replace('./');
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => n == null || n === '' || isNaN(n) ? '—' : Number(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -228,7 +232,7 @@ async function api(ruta, cuerpo, metodo) {
   const r = await fetch(API + ruta, { method: metodo || (cuerpo ? 'POST' : 'GET'),
     headers: { Authorization: 'Bearer ' + token, ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
   let j = {}; try { j = await r.json(); } catch {}
-  if (r.status === 401 || j.cambiar || j.verificar_mail) { sessionStorage.removeItem('cpn2_token'); location.href = 'index.html'; throw new Error('sesión'); }
+  if (r.status === 401 || j.cambiar || j.verificar_mail) { sessionStorage.removeItem('cpn2_token'); location.replace('./'); throw new Error('sesión'); }
   if (!j.ok && !j.error) j.error = 'No pudimos conectarnos. Probá de nuevo.';
   return j;
 }
@@ -254,7 +258,7 @@ function irA(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg();
 }
-$('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.href = 'index.html'; };
+$('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.replace('./'); };
 
 // ---------------- pendientes (asistente) ----------------
 let objetivo = null;   // {tipo:'cierre', fecha, turno} | {tipo:'banco', fecha, banco}
