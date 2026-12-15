@@ -60,8 +60,13 @@ const norm = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpp
 // ======================================================================
 // 1. Cierre de turno (PDF)
 // ======================================================================
+// Sin tipos "unión" (["string","null"]): la API admite como máximo 16 por pedido y este esquema tiene muchos campos.
+// Lo que no figura va como "" (texto) o 0 (número / id); normalizarCierre lo trata como vacío.
 function esquemaCierre(cfg) {
-  const num = (t) => n(t + ' (número, punto decimal, sin separador de miles)');
+  const S = t => ({ type: 'string', description: (t ? t + '. ' : '') + 'Vacío ("") si no figura' });
+  const N = t => ({ type: 'number', description: (t ? t + '. ' : '') + 'Número con punto decimal, sin separador de miles; 0 si no figura' });
+  const I = t => ({ type: 'integer', description: (t ? t + '. ' : '') + '0 si no figura' });
+  const num = N, n = N, s = S;
   return obj({
     es_cierre_turno: { type: 'boolean', description: 'true sólo si el documento es un cierre de turno de la playa' },
     tipo_documento: { type: 'string', description: 'Qué documento es, en pocas palabras' },
@@ -74,23 +79,23 @@ function esquemaCierre(cfg) {
     cerrado_por: s('"Cerrado por"'),
     empleados: arr({ type: 'string' }, 'Lista de Empleados del turno'),
     estado: s('Estado (ej. "CERRADO A CONTROLAR")'),
-    tickets: { type: ['integer', 'null'] }, facturas: { type: ['integer', 'null'] }, despachos: { type: ['integer', 'null'], description: 'DESPACHOS: n' },
+    tickets: I('Tickets'), facturas: I('Facturas'), despachos: I('DESPACHOS: n'),
     resumen: obj({
       combustibles: num('COMBUSTIBLES'), ventas_stock: num('VENTAS DE STOCK'), bajas: num('BAJAS'), ingresos_efectivo: num('INGRESOS DE EFECTIVO'),
       total_bruto: num('TOTAL BRUTO'), remitos: num('-REMITOS, en positivo'), gastos: num('-GASTOS, en positivo'), tiradas: num('-TIRADAS, en positivo'),
       tarjetas: num('-COBRADO EN TARJETAS'), cheques: num('-COBRADO EN CHEQUES'), creditos: num('-COBRADO EN CREDITOS'), tickets: num('-COBRADO EN TICKETS'),
       total_a_rendir: num('TOTAL A RENDIR'), declarado_efectivo: num('DECLARADO EN EFECTIVO'),
-      diferencia_tipo: { type: ['string', 'null'], enum: ['FALTANTE', 'SOBRANTE', null], description: 'La palabra de la última línea del resumen' },
+      diferencia_tipo: { type: 'string', enum: ['FALTANTE', 'SOBRANTE', ''], description: 'La palabra de la última línea del resumen (vacío si no figura)' },
       diferencia_importe: num('Importe de FALTANTE o SOBRANTE, en positivo'),
     }, 'El resumen de arriba, tal cual lo imprimió Z-System'),
     productos: arr(obj({
-      producto_id: { type: ['integer', 'null'], description: 'id del producto de la lista que corresponde' },
+      producto_id: I('id del producto de la lista que corresponde'),
       producto_texto: { type: 'string', description: 'Cómo figura en el documento' },
       litros: n('Litros'), importe: n('Importe'),
     }), 'TOTALES POR PRODUCTO (sin la línea TOTAL)'),
     totalizadores: arr(obj({
       surtidor: { type: 'integer', description: 'Nr' }, producto_texto: { type: 'string' },
-      producto_id: { type: ['integer', 'null'], description: 'id del producto de la lista que corresponde' },
+      producto_id: I('id del producto de la lista que corresponde'),
       inicial: n('Inicial'), final: n('Final'),
     }), 'DETALLE DE TOTALIZADORES, una línea por Nr'),
     facturado: arr(obj({ producto_texto: { type: 'string' }, cantidad: n('Cantidad'), importe: n('Importe') }), 'TICK FACT Y REM DE COMBUSTIBLE (sin la línea TOTAL)'),
@@ -98,7 +103,7 @@ function esquemaCierre(cfg) {
       'VENTAS POR PRODUCTO (sin la línea TOTAL); vacío si no está'),
     remitos: arr(obj({
       comprobante: { type: 'string', description: 'ej. "00010-00005908"' }, cliente: { type: 'string', description: 'Como figura en el PDF' },
-      cliente_id: { type: ['integer', 'null'], description: 'id del cliente de la lista si es claramente el mismo; si no, null' },
+      cliente_id: I('id del cliente de la lista si es claramente el mismo'),
       importe: n(''),
     }), 'DETALLE DE REMITOS (sin la línea TOTAL)'),
     cupones: arr(obj({
@@ -121,12 +126,12 @@ export async function leerCierrePDF(env, pdfBase64, cfg) {
     'Sos el lector de documentos de CPN² Estudio Contable para la estación de servicio El Portal de Cafayate (REFIPLUS, Cafayate, Salta). ' +
     'Recibís un PDF que un operario subió como "cierre de turno" y tenés que:\n' +
     '1. Decidir si de verdad es un cierre de turno de la playa. Si no lo es, es_cierre_turno=false, explicá en "motivo" qué es y dejá el resto vacío.\n' +
-    '2. Si lo es, transcribir los datos tal cual figuran, sin inventar ni completar con supuestos. Lo que no esté o no se lea: null y una advertencia.\n\n' +
+    '2. Si lo es, transcribir los datos tal cual figuran, sin inventar ni completar con supuestos. Lo que no esté o no se lea: "" (texto) o 0 (número) y una advertencia.\n\n' +
     '# Cómo es el documento\n' + GUIA_CIERRE + '\n\n' +
     '# Reglas\n' +
     '- Importes y litros como número (punto decimal, sin separador de miles): "3642610.00" -> 3642610, "$ 1.234.567,89" -> 1234567.89.\n' +
     '- Fechas "YYYY-MM-DD HH:MM:SS"; en el PDF están como día/mes/año ("8/12/2026 14:00:35" -> "2026-12-08 14:00:35").\n' +
-    '- Productos: usá el producto_id de la lista; si no corresponde a ninguno, producto_id=null.\n' +
+    '- Productos: usá el producto_id de la lista; si no corresponde a ninguno, producto_id=0.\n' +
     '- Copiá cada línea de detalle (remitos, cupones, tiradas, gastos, totalizadores) completa, una por una, aunque haya muchas.\n' +
     '- Si una sección sigue en la página siguiente, juntala (el encabezado repetido de la página no es un dato).\n' +
     '- Si las sumas no dan, NO las corrijas: transcribí y avisalo en advertencias.\n' +
@@ -177,6 +182,8 @@ export function turnoPorHora(desde, cfg) {
   });
   return dist <= 180 ? mejor : null;
 }
+
+export { esquemaCierre, esquemaBanco };
 
 export function normalizarCierre(d, cfg) {
   const productos = cfg.productos || [], clientes = cfg.clientes_remito || [];
