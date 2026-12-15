@@ -130,3 +130,41 @@ sin `output_config.format` (el esquema va en el prompt) y deja el mensaje de err
 - `GET /api/playa/cuentas?desde&hasta[&cliente_id]` (`playa_cuentas`): rendiciones por playero (por día y turno) y cuenta de cada cliente;
   con `cliente_id`, sus movimientos: un renglón por turno con el total de sus remitos y uno por cobranza, con saldo acumulado.
 - `POST /api/cliente/cobranza` (`cliente_cobranza`): `{cliente_id, fecha, importe, medio, detalle}` o `{anular: id}`.
+
+## Bases de los operarios: caja, administración y avisos (`db/16_bases_operarios.sql`)
+
+Reemplaza los dos Excel "MODELO BASE" (la planilla de la caja de playa y la de administración).
+Cada usuario ve sólo sus formularios y, cuando carga algo que le importa al otro, el otro recibe un aviso.
+
+- `perfiles_carga` (`usuario_id`, `formularios[]`, `fuentes[]`): qué pestañas y qué cajas ve cada operario. Sin perfil propio, un operario
+  ve lo de antes; el auditor ve todo. Formularios: `caja`, `arqueo`, `cierre`, `playa`, `banco`, `pagos`, `prestamos`, `precios`, `stock`, `seg`.
+- `fuentes.lleva_saldo` + `caja_saldos_iniciales`: las cajas con saldo (Caja Playa, Caja Refishop) calculan su saldo solas (`caja_saldo_al`).
+- `terceros`: a dónde van los depósitos y con quién hay préstamos (Refinor, Servicio San Roque, acreedores, socios…).
+- `depositos`: cada depósito de la caja (`sale_de_caja`) o pago desde el banco, con destino y control en el banco.
+- `prestamos` + `prestamo_movimientos`: entregas, devoluciones, compensaciones e intereses, con cheques y vencimiento.
+- `precios_combustible`, `caja_arqueos`, `cierre_diferencias` (faltantes y sobrantes por playero), `avisos` + `avisos_leidos`.
+- `movimientos` suma `cliente_id`, `tercero_id`, `playero_id`, `prestamo_id`, `cierre_id`, `par_id` (pase entre cajas) y `hora`.
+
+Automatismos (triggers y `caja_guardar`; no corren mientras se migra, `portal.migrando = 'si'`):
+depósito de caja → aviso a administración (`pagos`) · cobranza de cuenta corriente → cuenta del cliente + aviso (`playa`) ·
+pase entre cajas → la otra punta en la otra caja · tiradas de un cierre nuevo → aviso a la caja · faltante de turno o arqueo fuera de
+tolerancia → aviso · cambio de precio → aviso a la caja · anular un movimiento anula su depósito, cobranza, préstamo y la otra punta del pase.
+Los avisos calculados (tiradas por recibir, depósitos sin controlar, cheques que vencen en 7 días) se arman al pedirlos.
+
+Rutas:
+- `GET /api/perfil` (`perfil_carga`): formularios, cajas con saldo, conceptos, clientes, terceros, préstamos, productos y avisos sin leer.
+- `GET|POST /api/perfiles` (`perfiles_listar`, `perfil_guardar`): auditor, `{usuario_id, formularios[], fuentes[]}`.
+- `GET /api/avisos` (`avisos_listar`) · `POST /api/avisos/leido` (`aviso_leido`): `{ids: [...]}`.
+- `POST /api/caja` (`caja_guardar`): `{fuente_id, fecha, concepto_id, importe, turno, comprobante, observacion, cliente_id, tercero_id,
+  prestamo_id, playero_id, fuente_destino_id, sentido: entra|sale}`. Lo que pide cada concepto lo dicen `pide_cliente`, `pide_tercero`,
+  `pide_prestamo`, `pide_destino`, `pide_sentido`.
+- `GET /api/caja/libro?fuente_id&desde&hasta` (`caja_libro`): movimientos con saldo, días, control por turno (efectivo del cierre contra lo
+  que entró a la caja), tiradas por recibir y último arqueo.
+- `POST /api/caja/tiradas` (`tiradas_recibir`): `{fuente_id, ids[]}` · `POST /api/caja/arqueo` (`arqueo_guardar`): `{fuente_id, fecha, billetes{}, otros, observacion}`.
+- `GET|POST /api/depositos` (`depositos_gestion`): `?desde&hasta` · `{controlar: [ids]}` · `{alta: {fecha, importe, tercero_id, comprobante, observacion, prestamo_id}}`.
+- `GET|POST /api/prestamos` (`prestamos_gestion`): listado · `{alta}` · `{mov}` · `{cheque: {id, estado}}` · `{cancelar: id}`.
+- `GET|POST /api/precios` (`precios_gestion`): historia · `{fecha, turno, precios: [{producto_id, precio}]}`.
+
+Migración de 2026 (enero a la fecha): se hizo una sola vez con un script local que lee las dos planillas y genera el SQL de datos. Ni el
+script ni el SQL se suben al repositorio (tienen nombres de clientes, personas e importes). El control final: el saldo de la Caja Playa en
+el sistema al 15/12/2026 es igual al de la planilla.

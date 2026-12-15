@@ -47,6 +47,22 @@ const RUTAS = {
   'GET /api/playa/seguimiento': 'playa_seguimiento', // ?desde&hasta: remitos por cliente, tiradas (y huecos en la numeración), gastos por concepto
   'GET /api/playa/cuentas': 'playa_cuentas',           // ?desde&hasta[&cliente_id]: rendiciones por playero y cuenta corriente de clientes con remito
   'POST /api/cliente/cobranza': 'cliente_cobranza',     // {cliente_id, fecha, importe, medio, detalle} o {anular: id}
+  // Bases de los operarios (16): formularios por perfil, caja de playa/Refishop, depósitos, préstamos, precios y avisos
+  'GET /api/perfil': 'perfil_carga',                // formularios y cajas del usuario + avisos sin leer
+  'GET /api/perfiles': 'perfiles_listar',           // auditor
+  'POST /api/perfiles': 'perfil_guardar',           // auditor: {usuario_id, formularios[], fuentes[]}
+  'GET /api/avisos': 'avisos_listar',               // ?todos
+  'POST /api/avisos/leido': 'aviso_leido',          // {ids: [...]}
+  'POST /api/caja': 'caja_guardar',                 // movimiento de caja: {fuente_id, fecha, concepto_id, importe, sentido?, fuente_destino_id?, cliente_id?, tercero_id?, prestamo_id?, turno?, ...}
+  'GET /api/caja/libro': 'caja_libro',              // ?fuente_id&desde&hasta: libro con saldo, control por turno y tiradas por recibir
+  'POST /api/caja/tiradas': 'tiradas_recibir',      // {fuente_id, fecha, ids[]}: entran a la caja las tiradas del cierre
+  'POST /api/caja/arqueo': 'arqueo_guardar',        // {fuente_id, fecha, billetes{"20000": n, ...}, otros, observacion}
+  'GET /api/depositos': 'depositos_gestion',
+  'POST /api/depositos': 'depositos_gestion',       // {controlar: [ids]} | {alta: {fecha, importe, tercero_id, comprobante, observacion, prestamo_id}}
+  'GET /api/prestamos': 'prestamos_gestion',
+  'POST /api/prestamos': 'prestamos_gestion',       // {alta: {...}} | {mov: {...}} | {cheque: {id, estado}} | {cancelar: id}
+  'GET /api/precios': 'precios_gestion',
+  'POST /api/precios': 'precios_gestion',           // {fecha, turno?, precios: [{producto_id, precio}]}
   'POST /api/gasto/concepto': 'concepto_gasto_clasificar', // auditor: {id, tipo: fijo|variable|sin_clasificar, rubro}
 };
 const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar']);   // admiten hasta 80 KB

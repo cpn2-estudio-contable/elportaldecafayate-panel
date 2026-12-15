@@ -119,6 +119,13 @@ tfoot td{font-weight:700;border-bottom:0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111322;color:#fff;padding:11px 16px;border-radius:12px;font-size:13.5px;display:none;z-index:99;max-width:calc(100vw - 30px);box-shadow:0 8px 30px rgba(17,19,34,.25)}
 .mu{color:var(--mu)}
 .tabbar{display:none}
+.cajas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.billetes{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0}
+.billetes .fld{min-width:0}
+tr.anu td{color:var(--mu);text-decoration:line-through}
+.av-item{border:1px solid var(--bd);border-radius:10px;padding:9px 11px;margin:6px 0;display:flex;gap:10px;align-items:flex-start}
+.av-item.nuevo{border-color:#d9d3ff;background:#faf9ff}.av-item div{flex:1;min-width:0}.av-item small{color:var(--mu);display:block}
+details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:8px 0}details.pr>summary{cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 @media (max-width:1180px){.wrap{grid-template-columns:minmax(0,1fr)}.asis{position:static}}
 @media (max-width:760px){
  html,body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -132,7 +139,7 @@ tfoot td{font-weight:700;border-bottom:0}
  .card table{display:block;overflow-x:auto;white-space:nowrap}td input,td select{min-width:110px}
  .btn{padding:11px 14px}
  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--bd);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
- .tabbar button{flex:1;border:0;background:none;font-size:10.5px;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;cursor:pointer;position:relative}
+ .tabbar{overflow-x:auto}.tabbar button{flex:1 0 62px;border:0;background:none;font-size:10.5px;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;cursor:pointer;position:relative}
  .tabbar cpn-i{width:30px;height:30px;padding:5px;border-radius:9px}.tabbar button.on cpn-i{box-shadow:0 0 0 1.5px #d9d3ff,0 3px 8px rgba(91,78,230,.2)}.tabbar button.on{color:var(--ac);font-weight:600}
  .tabbar .n{position:absolute;top:2px;left:calc(50% + 6px);background:var(--dn);color:#fff;border-radius:9px;font-size:9.5px;padding:0 5px;font-weight:700}
  .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
@@ -148,6 +155,11 @@ tfoot td{font-weight:700;border-bottom:0}
  <button class="nv tab" data-tab="stock"><cpn-i n="combustible" t></cpn-i>Stock</button>
  <button class="nv tab" data-tab="playa"><cpn-i n="registro" t></cpn-i>Playeros, clientes y gastos</button>
  <button class="nv tab" data-tab="seg"><cpn-i n="tarjeta" t></cpn-i>Seguimiento de cobros</button>
+ <button class="nv tab" data-tab="caja"><cpn-i n="caja" t></cpn-i><span id="nv-caja">Caja</span></button>
+ <button class="nv tab" data-tab="depositos"><cpn-i n="pesos" t></cpn-i>Depósitos y pagos<span class="n" id="n-depositos" hidden></span></button>
+ <button class="nv tab" data-tab="prestamos"><cpn-i n="impuestos" t></cpn-i>Préstamos y cheques</button>
+ <button class="nv tab" data-tab="precios"><cpn-i n="combustible" t></cpn-i>Precios de combustible</button>
+ <button class="nv tab" data-tab="avisos"><cpn-i n="alerta" t></cpn-i>Avisos<span class="n" id="n-avisos" hidden></span></button>
  <div class="grp">Otras cargas</div>
  <a class="nv" href="carga.html"><cpn-i n="cargar" t></cpn-i><span>Carga manual<small>Movimientos · mis cargas</small></span></a>
 </aside>
@@ -240,6 +252,144 @@ tfoot td{font-weight:700;border-bottom:0}
     <div id="g-res"></div>
    </div>
   </section>
+
+  <!-- ================= CAJA (libro de caja: playa, Refishop, administración) ================= -->
+  <section class="view" id="v-caja">
+   <div class="card">
+    <h2><cpn-i n="caja" t></cpn-i><span id="k-tit">Caja</span></h2>
+    <p class="sub" id="k-sub">Cada entrada y salida de plata de la caja. El saldo se calcula solo; los depósitos le avisan a administración y las cobranzas de cuenta corriente quedan en la cuenta del cliente.</p>
+    <div class="cajas" id="k-cajas"></div>
+    <div class="ctrl" id="k-ctrl"></div>
+   </div>
+   <div class="card" id="k-tir-card" hidden>
+    <h3 style="margin-top:0"><cpn-i n="documento" t></cpn-i>Tiradas por recibir <small class="mu">(salen de los cierres de turno que carga administración)</small></h3>
+    <div id="k-tir"></div>
+   </div>
+   <div class="card">
+    <h3 style="margin-top:0"><cpn-i n="cargar" t></cpn-i>Nuevo movimiento</h3>
+    <div class="row">
+     <div class="fld"><label>Fecha</label><input type="date" id="k-fecha"></div>
+     <div class="fld" style="flex:1;min-width:220px"><label>Concepto</label><select id="k-con"></select></div>
+     <div class="fld"><label>Importe</label><input class="num" id="k-imp" inputmode="decimal" placeholder="0"></div>
+     <div class="fld" id="k-sen-f" hidden><label>La plata…</label><select id="k-sen"><option value="">Elegí</option><option value="entra">Entra a la caja</option><option value="sale">Sale de la caja</option></select></div>
+     <div class="fld" id="k-tur-f" hidden><label>Turno</label><select id="k-tur"></select></div>
+     <div class="fld" id="k-cli-f" hidden><label>Cliente</label><select id="k-cli"></select></div>
+     <div class="fld" id="k-ter-f" hidden><label>A dónde va</label><select id="k-ter"></select></div>
+     <div class="fld" id="k-pre-f" hidden><label>Préstamo</label><select id="k-pre"></select></div>
+     <div class="fld" id="k-des-f" hidden><label>Otra caja</label><select id="k-des"></select></div>
+     <div class="fld"><label>Comprobante</label><input id="k-comp" maxlength="60"></div>
+     <div class="fld" style="flex:1;min-width:200px"><label>Detalle</label><input id="k-obs" maxlength="300"></div>
+     <button class="btn" id="k-guardar">Guardar</button>
+    </div>
+    <p class="mu" id="k-ayuda" style="margin:6px 0 0;font-size:12px"></p>
+    <div id="k-msg"></div>
+   </div>
+   <div class="card">
+    <h3 style="margin-top:0"><cpn-i n="movimientos" t></cpn-i>Libro de caja</h3>
+    <div class="row" style="margin-bottom:10px"><div class="fld"><label>Desde</label><input type="date" id="k-desde"></div><div class="fld"><label>Hasta</label><input type="date" id="k-hasta"></div></div>
+    <div id="k-libro"></div>
+   </div>
+   <div class="card" id="k-tur-card" hidden>
+    <h3 style="margin-top:0"><cpn-i n="registro" t></cpn-i>Control por turno <small class="mu">lo que entró a la caja contra el efectivo del cierre</small></h3>
+    <div id="k-turnos"></div>
+   </div>
+   <div class="card" id="k-arq-card" hidden>
+    <h3 style="margin-top:0"><cpn-i n="pesos" t></cpn-i>Arqueo (conteo de billetes)</h3>
+    <div class="row"><div class="fld"><label>Fecha</label><input type="date" id="q-fecha"></div></div>
+    <div class="billetes" id="q-bill"></div>
+    <div class="row">
+     <div class="fld"><label>Monedas / otros</label><input class="num" id="q-otros" inputmode="decimal" placeholder="0"></div>
+     <div class="fld" style="flex:1"><label>Observación</label><input id="q-obs" maxlength="300"></div>
+     <button class="btn" id="q-guardar">Guardar arqueo</button>
+    </div>
+    <div class="ctrl" id="q-tot"></div>
+    <div id="q-msg"></div>
+   </div>
+  </section>
+
+  <!-- ================= DEPÓSITOS Y PAGOS ================= -->
+  <section class="view" id="v-depositos">
+   <div class="card">
+    <h2><cpn-i n="pesos" t></cpn-i>Depósitos y pagos</h2>
+    <p class="sub">Los depósitos que salen de la caja de playa aparecen solos acá: marcalos como controlados cuando los veas en el banco. Los pagos que se hacen directo desde el banco (Refinor, Servicio San Roque, deuda publicada…) se cargan abajo.</p>
+    <div class="row" style="margin-bottom:10px"><div class="fld"><label>Desde</label><input type="date" id="d-desde"></div><div class="fld"><label>Hasta</label><input type="date" id="d-hasta"></div></div>
+    <div id="d-res"></div>
+   </div>
+   <div class="card" id="d-alta-card">
+    <h3 style="margin-top:0"><cpn-i n="banco" t></cpn-i>Pago o depósito desde el banco</h3>
+    <div class="row">
+     <div class="fld"><label>Fecha</label><input type="date" id="d-fecha"></div>
+     <div class="fld"><label>Importe</label><input class="num" id="d-imp" inputmode="decimal" placeholder="0"></div>
+     <div class="fld" style="min-width:200px"><label>A quién</label><select id="d-ter"></select></div>
+     <div class="fld" style="min-width:200px"><label>Cancela préstamo (opcional)</label><select id="d-pre"></select></div>
+     <div class="fld"><label>Comprobante</label><input id="d-comp" maxlength="60"></div>
+     <div class="fld" style="flex:1"><label>Detalle</label><input id="d-obs" maxlength="300"></div>
+     <button class="btn" id="d-guardar">Guardar</button>
+    </div>
+    <div id="d-msg"></div>
+   </div>
+  </section>
+
+  <!-- ================= PRÉSTAMOS ================= -->
+  <section class="view" id="v-prestamos">
+   <div class="card">
+    <h2><cpn-i n="impuestos" t></cpn-i>Préstamos y cheques</h2>
+    <p class="sub">Lo que el Portal debe y lo que prestó: cada entrega, devolución, compensación e interés, con los cheques y su vencimiento. Los cheques por vencer aparecen en Avisos.</p>
+    <div id="r-cheques"></div>
+    <div id="r-lista"></div>
+   </div>
+   <div class="card">
+    <h3 style="margin-top:0"><cpn-i n="cargar" t></cpn-i>Cargar un movimiento de préstamo</h3>
+    <div class="row">
+     <div class="fld" style="min-width:220px"><label>Préstamo</label><select id="r-pre"></select></div>
+     <div class="fld"><label>Tipo</label><select id="r-tipo"><option value="entrega">Entrega (nos prestan / prestamos)</option><option value="devolucion">Devolución</option><option value="compensacion">Compensación</option><option value="interes">Interés</option></select></div>
+     <div class="fld"><label>Fecha</label><input type="date" id="r-fecha"></div>
+     <div class="fld"><label>Importe</label><input class="num" id="r-imp" inputmode="decimal" placeholder="0"></div>
+     <div class="fld"><label>Medio</label><select id="r-medio"><option>efectivo</option><option>transferencia</option><option>cheque</option><option>depósito</option></select></div>
+     <div class="fld" id="r-chq-f" hidden><label>N° cheque</label><input id="r-chq" maxlength="40"></div>
+     <div class="fld" id="r-venc-f" hidden><label>Vence</label><input type="date" id="r-venc"></div>
+     <div class="fld" style="flex:1"><label>Detalle</label><input id="r-obs" maxlength="300"></div>
+     <button class="btn" id="r-guardar">Guardar</button>
+    </div>
+    <div id="r-msg"></div>
+    <h3><cpn-i n="registro" t></cpn-i>Nuevo préstamo</h3>
+    <div class="row">
+     <div class="fld" style="min-width:200px"><label>Con quién</label><select id="r-ter"></select></div>
+     <div class="fld"><label>Sentido</label><select id="r-sen"><option value="recibido">Nos prestan</option><option value="otorgado">Prestamos nosotros</option></select></div>
+     <div class="fld"><label>Moneda</label><select id="r-mon"><option>ARS</option><option>USD</option></select></div>
+     <div class="fld"><label>Fecha</label><input type="date" id="r-fal"></div>
+     <div class="fld" style="flex:1"><label>Descripción</label><input id="r-des" maxlength="200"></div>
+     <button class="btn sec" id="r-alta">Crear</button>
+    </div>
+   </div>
+  </section>
+
+  <!-- ================= PRECIOS ================= -->
+  <section class="view" id="v-precios">
+   <div class="card">
+    <h2><cpn-i n="combustible" t></cpn-i>Precios de combustible</h2>
+    <p class="sub">Cuando cambia el precio, cargalo acá con la fecha (y el turno si cambia a mitad del día). A la caja le llega un aviso.</p>
+    <div class="row">
+     <div class="fld"><label>Desde</label><input type="date" id="pr-fecha"></div>
+     <div class="fld"><label>Turno (opcional)</label><select id="pr-tur"></select></div>
+    </div>
+    <div class="row" id="pr-prods" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="pr-guardar">Guardar precios</button></div>
+    <div id="pr-msg"></div>
+    <h3><cpn-i n="movimientos" t></cpn-i>Historia</h3>
+    <div class="list" id="pr-hist"></div>
+   </div>
+  </section>
+
+  <!-- ================= AVISOS ================= -->
+  <section class="view" id="v-avisos">
+   <div class="card">
+    <h2><cpn-i n="alerta" t></cpn-i>Avisos</h2>
+    <p class="sub">Lo que cargó otro usuario y te toca a vos: tiradas para recibir, depósitos para controlar, cambios de precio, cobranzas, faltantes y cheques por vencer.</p>
+    <div class="row" style="margin-bottom:6px"><button class="btn sec sm" id="av-todos">Marcar todo como leído</button></div>
+    <div id="av-lista"></div>
+   </div>
+  </section>
  </main>
 
  <!-- ================= ASISTENTE ================= -->
@@ -264,6 +414,11 @@ tfoot td{font-weight:700;border-bottom:0}
  <button class="tab" data-tab="stock"><cpn-i n="combustible" t></cpn-i>Stock</button>
  <button class="tab" data-tab="playa"><cpn-i n="registro" t></cpn-i>Playa</button>
  <button class="tab" data-tab="seg"><cpn-i n="tarjeta" t></cpn-i>Cobros</button>
+ <button class="tab" data-tab="caja"><cpn-i n="caja" t></cpn-i>Caja</button>
+ <button class="tab" data-tab="depositos"><cpn-i n="pesos" t></cpn-i>Depósitos</button>
+ <button class="tab" data-tab="prestamos"><cpn-i n="impuestos" t></cpn-i>Préstamos</button>
+ <button class="tab" data-tab="precios"><cpn-i n="combustible" t></cpn-i>Precios</button>
+ <button class="tab" data-tab="avisos"><cpn-i n="alerta" t></cpn-i>Avisos<span class="n" id="n-avisos2" hidden></span></button>
  <button data-asis><cpn-i n="chispa" t></cpn-i>Asistente</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -319,7 +474,8 @@ async function cargarInicio() {
   $('s-fecha').value = $('s-fecha').value || j.hoy;
   if (!$('g-mes').value) $('g-mes').value = String(j.hoy).slice(0, 7);
 }
-const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', playa: 'Playeros, clientes y gastos', seg: 'Seguimiento de cobros' };
+const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', playa: 'Playeros, clientes y gastos', seg: 'Seguimiento de cobros',
+  caja: 'Caja', depositos: 'Depósitos y pagos', prestamos: 'Préstamos y cheques', precios: 'Precios de combustible', avisos: 'Avisos' };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => irA(t.dataset.tab));
 document.querySelector('[data-asis]').onclick = () => document.querySelector('.asis').scrollIntoView({ behavior: 'smooth', block: 'start' });
 function irA(tab) {
@@ -327,6 +483,8 @@ function irA(tab) {
   $('tit').textContent = TIT[tab] || ''; window.scrollTo({ top: 0 });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg(); if (tab === 'playa') cargarPlaya();
+  if (tab === 'caja') cargarCaja(); if (tab === 'depositos') cargarDepositos(); if (tab === 'prestamos') cargarPrestamos();
+  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos();
 }
 $('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.replace('./'); };
 
@@ -852,7 +1010,7 @@ async function cargarSeg() {
 
 // ================= ASISTENTE (chat) =================
 const HIST = 'cpn2_asis_carga'; let hist = []; try { hist = JSON.parse(sessionStorage.getItem(HIST) || '[]'); } catch {}
-const SUG = ['¿Qué me falta cargar?', '¿Cómo subo el cierre de turno?', '¿Cómo bajo el Excel de Banco Macro?', '¿Cómo cargo una compra de combustible?'];
+let SUG = ['¿Qué me falta cargar?', '¿Cómo subo el cierre de turno?', '¿Cómo bajo el Excel de Banco Macro?', '¿Cómo cargo una compra de combustible?'];
 function md(t) {
   const lineas = esc(t).split('\n'); let h = '', ul = false;
   for (let l of lineas) { l = l.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
@@ -882,7 +1040,242 @@ async function preguntar(q) {
 $('a-env').onclick = () => preguntar($('a-q').value);
 $('a-q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); preguntar($('a-q').value); } };
 
-cargarInicio().then(() => pintarChat());
+// ================= PERFIL: cada usuario ve sus formularios =================
+// formulario de la base -> pestaña de la pantalla (avisos lo ven todos)
+const TAB_FORM = { cierre: ['cierre'], banco: ['banco'], stock: ['stock'], playa: ['playa'], seg: ['seg'],
+  caja: ['caja', 'arqueo', 'pagos'], depositos: ['pagos'], prestamos: ['prestamos'], precios: ['precios'] };
+let PF = null, CAJA = null;
+const opts = (l, vacio) => (vacio ? `<option value="">${esc(vacio)}</option>` : '') + l.map(x => `<option value="${x.id}">${esc(x.nombre)}</option>`).join('');
+const tiene = f => PF && (PF.auditor || PF.formularios.some(x => x.codigo === f));
+async function cargarPerfil() {
+  const j = await api('/api/perfil'); if (!j.ok) return;
+  PF = j;
+  const visibles = Object.keys(TAB_FORM).filter(t => TAB_FORM[t].some(tiene)).concat('avisos');
+  document.querySelectorAll('.tab').forEach(b => b.hidden = !visibles.includes(b.dataset.tab));
+  // el asistente controla cierres y extractos: sólo para quien los carga
+  if (!tiene('cierre') && !tiene('banco')) {
+    $('a-resumen').hidden = $('a-grid').hidden = true;
+    SUG = ['¿Cómo cargo un depósito de la caja?', '¿Cómo recibo las tiradas del turno?', '¿Cómo hago el arqueo de la caja?', '¿Cómo cargo una compra de combustible?'];
+  }
+  // quien maneja la caja la tiene primera en el menú
+  if (tiene('caja') && !tiene('cierre')) document.querySelectorAll('.tab[data-tab="caja"]').forEach(b => b.parentNode.insertBefore(b, b.parentNode.querySelector('.tab')));
+  // la caja de cada uno: el de caja ve Caja Playa y Refishop; administración ve sus gastos y cobros por banco
+  const cajas = j.fuentes.filter(f => f.lleva_saldo || tiene('pagos'));
+  CAJA = CAJA || (cajas[0] || {}).id;
+  $('nv-caja').textContent = cajas.some(f => f.lleva_saldo) ? 'Caja' : 'Gastos y cobros por banco';
+  $('k-cajas').innerHTML = cajas.map(f => `<button class="bk${f.id === CAJA ? ' on' : ''}" data-f="${f.id}"><cpn-i n="${f.lleva_saldo ? 'caja' : 'banco'}" t></cpn-i><div><b>${esc(f.nombre)}</b>
+     <small>${f.lleva_saldo ? 'Saldo ' + pesos(f.saldo) : 'Sin saldo (se controla con el banco)'}</small></div></button>`).join('');
+  $('k-cajas').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { CAJA = +b.dataset.f; cargarPerfil().then(cargarCaja); });
+  $('k-tur').innerHTML = opts((j.turnos || []).map(t => ({ id: t, nombre: t })), 'Sin turno');
+  $('pr-tur').innerHTML = opts((j.turnos || []).map(t => ({ id: t, nombre: t })), 'Todo el día');
+  $('k-cli').innerHTML = opts(j.clientes, 'Elegí el cliente');
+  $('k-ter').innerHTML = $('d-ter').innerHTML = opts(j.terceros, 'Elegí');
+  $('r-ter').innerHTML = opts(j.terceros, 'Elegí');
+  $('k-pre').innerHTML = opts(j.prestamos, 'Elegí el préstamo');
+  $('d-pre').innerHTML = opts(j.prestamos, 'No');
+  $('k-des').innerHTML = opts(j.cajas_destino.filter(c => c.id !== CAJA), 'Elegí la caja');
+  const f = j.fuentes.find(x => x.id === CAJA) || {};
+  const otro = f.centro === 'Refishop' ? 'Playa' : 'Refishop';   // en cada caja, sus conceptos y los generales
+  const con = j.conceptos.filter(c => c.centro !== otro);
+  const grupos = ['ingreso', 'egreso', 'movimiento'].map(t => [t, con.filter(c => c.tipo === t)]).filter(([, l]) => l.length);
+  const resto = con.filter(c => !['ingreso', 'egreso', 'movimiento'].includes(c.tipo));
+  $('k-con').innerHTML = '<option value="">Elegí el concepto</option>' + grupos.concat(resto.length ? [['otros', resto]] : [])
+    .map(([t, l]) => `<optgroup label="${{ ingreso: 'Entra plata', egreso: 'Sale plata', movimiento: 'Movimientos internos', otros: 'Otros' }[t]}">` + opts(l) + '</optgroup>').join('');
+  $('k-fecha').value = $('k-fecha').value || j.hoy; $('q-fecha').value = $('q-fecha').value || j.hoy;
+  $('d-fecha').value = $('d-fecha').value || j.hoy; $('r-fecha').value = $('r-fecha').value || j.hoy;
+  $('r-fal').value = $('r-fal').value || j.hoy; $('pr-fecha').value = $('pr-fecha').value || j.hoy;
+  $('q-bill').innerHTML = j.billetes.map(b => `<div class="fld"><label>$ ${fmt(b, 0)}</label><input class="num" inputmode="numeric" data-b="${b}" placeholder="0"></div>`).join('');
+  $('q-bill').querySelectorAll('input').forEach(i => i.oninput = totalArqueo); $('q-otros').oninput = totalArqueo;
+  pintarBadgeAvisos(j.avisos_sin_leer);
+  return visibles;
+}
+function pintarBadgeAvisos(n) { ['n-avisos', 'n-avisos2'].forEach(i => { $(i).hidden = !n; $(i).textContent = n; }); }
+
+// ================= CAJA =================
+$('k-con').onchange = () => {
+  const c = (PF.conceptos || []).find(x => x.id === +$('k-con').value) || {};
+  $('k-tur-f').hidden = !c.pide_turno; $('k-cli-f').hidden = !c.pide_cliente; $('k-ter-f').hidden = !c.pide_tercero;
+  $('k-pre-f').hidden = !c.pide_prestamo; $('k-des-f').hidden = !c.pide_destino; $('k-sen-f').hidden = !c.pide_sentido;
+  $('k-ayuda').textContent = c.ayuda || '';
+};
+$('k-desde').onchange = $('k-hasta').onchange = cargarCaja;
+async function cargarCaja() {
+  if (!PF || !CAJA) return;
+  const f = PF.fuentes.find(x => x.id === CAJA) || {};
+  $('k-tit').textContent = f.nombre || 'Caja';
+  $('k-tir-card').hidden = $('k-tur-card').hidden = !f.lleva_saldo || f.centro !== 'Playa';
+  $('k-arq-card').hidden = !f.lleva_saldo || !tiene('arqueo');
+  if (!$('k-hasta').value) { $('k-hasta').value = PF.hoy; const d = new Date(PF.hoy + 'T12:00:00'); d.setDate(d.getDate() - 6); $('k-desde').value = d.toISOString().slice(0, 10); }
+  $('k-libro').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  const j = await api('/api/caja/libro' + qs({ fuente_id: CAJA, desde: $('k-desde').value, hasta: $('k-hasta').value }));
+  if (!j.ok) return $('k-libro').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  CAJA_LIBRO = j;
+  const ent = j.dias.reduce((a, d) => a + +d.entradas, 0), sal = j.dias.reduce((a, d) => a + +d.salidas, 0);
+  const ua = j.ultimo_arqueo;
+  $('k-ctrl').innerHTML = (f.lleva_saldo ? `<div><small>Saldo al inicio del período</small><b>${pesos(j.saldo_inicial)}</b></div>` : '') +
+    `<div><small>Entradas del período</small><b>${pesos(ent)}</b></div><div><small>Salidas del período</small><b>${pesos(sal)}</b></div>` +
+    (f.lleva_saldo ? `<div class="ok"><small>Saldo de hoy</small><b>${pesos(j.saldo_actual)}</b></div>` : '') +
+    (ua ? `<div class="${Math.abs(ua.diferencia) > +(PF.tolerancia_caja || 500) ? 'dn' : 'ok'}"><small>Último arqueo · ${fdia(ua.fecha)}</small><b>${pesos(ua.diferencia)} de diferencia</b></div>` : '');
+  $('k-libro').innerHTML = !j.movimientos.length ? '<p class="mu">Sin movimientos en el período.</p>' :
+    `<div class="tbl"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th class="r">Entra</th><th class="r">Sale</th>${f.lleva_saldo ? '<th class="r">Saldo</th>' : ''}<th>Cargó</th><th></th></tr></thead><tbody>` +
+    j.movimientos.map(m => `<tr class="${m.estado === 'anulado' ? 'anu' : ''}"><td>${fdia(m.fecha)}</td><td>${esc(m.imputacion || '')}${m.turno ? ` <span class="pill mu">${esc(m.turno)}</span>` : ''}</td>
+      <td>${esc([m.concepto, m.cliente, m.tercero, m.playero, m.comprobante].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · '))}</td>
+      <td class="r">${m.importe > 0 ? pesos(m.importe) : ''}</td><td class="r">${m.importe < 0 ? pesos(-m.importe) : ''}</td>
+      ${f.lleva_saldo ? `<td class="r">${m.estado === 'anulado' ? '' : pesos(m.saldo)}</td>` : ''}<td>${esc(m.autor || '')}</td>
+      <td>${m.puede_anular ? `<button class="x" title="Anular" data-anular="${m.id}">✕</button>` : ''}</td></tr>`).join('') + '</tbody></table></div>';
+  $('k-libro').querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
+    const motivo = prompt('¿Por qué se anula este movimiento?'); if (!motivo) return;
+    const r = await api('/api/carga/anular', { id: +b.dataset.anular, motivo });
+    toast(r.ok ? 'Movimiento anulado' : r.error); if (r.ok) { cargarPerfil(); cargarCaja(); }
+  });
+  // tiradas que cargó administración en el cierre y todavía no entraron a la caja
+  const tir = j.tiradas_por_recibir || [];
+  $('k-tir').innerHTML = !tir.length ? '<p class="mu">No hay tiradas pendientes.</p>' :
+    `<table><thead><tr><th><input type="checkbox" id="k-tir-all" checked></th><th>Fecha</th><th>Turno</th><th>Comprobante</th><th>Playero</th><th class="r">Importe</th></tr></thead><tbody>` +
+    tir.map(t => `<tr><td><input type="checkbox" data-t="${t.id}" checked></td><td>${fdia(t.fecha)}</td><td>${esc(t.turno)}</td><td>${esc(t.comprobante || '')}</td><td>${esc(t.empleado || '')}</td><td class="r">${pesos(t.importe)}</td></tr>`).join('') +
+    `</tbody></table><div class="row" style="margin-top:8px"><button class="btn" id="k-tir-ok">Recibir las tiradas marcadas</button></div>`;
+  if (tir.length) {
+    $('k-tir-all').onchange = e => $('k-tir').querySelectorAll('[data-t]').forEach(c => c.checked = e.target.checked);
+    $('k-tir-ok').onclick = async () => {
+      const ids = [...$('k-tir').querySelectorAll('[data-t]:checked')].map(c => +c.dataset.t); if (!ids.length) return;
+      const r = await api('/api/caja/tiradas', { fuente_id: CAJA, ids });
+      toast(r.ok ? `Recibidas ${r.recibidas} tiradas por ${pesos(r.importe)}` : r.error); if (r.ok) { cargarPerfil(); cargarCaja(); }
+    };
+  }
+  const tu = j.turnos || [];
+  $('k-turnos').innerHTML = !tu.length ? '<p class="mu">Sin turnos en el período.</p>' :
+    `<table><thead><tr><th>Fecha</th><th>Turno</th><th>Responsable</th><th class="r">Efectivo del cierre</th><th class="r">Entró a la caja</th><th class="r">Diferencia</th></tr></thead><tbody>` +
+    tu.map(t => { const d = t.diferencia == null ? null : +t.diferencia, mal = d != null && Math.abs(d) > +(PF.tolerancia_caja || 500);
+      return `<tr><td>${fdia(t.fecha)}</td><td>${esc(t.turno)}</td><td>${esc(t.responsable || '')}</td><td class="r">${pesos(t.efectivo_turno)}</td><td class="r">${pesos(t.en_caja)}</td>
+        <td class="r">${d == null ? '<span class="pill mu">sin cierre</span>' : `<span class="pill ${mal ? 'dn' : 'ok'}">${pesos(d)}</span>`}</td></tr>`; }).join('') + '</tbody></table>';
+  totalArqueo();
+}
+let CAJA_LIBRO = null;
+$('k-guardar').onclick = async () => {
+  const v = id => $(id).closest('.fld').hidden ? undefined : $(id).value || undefined;
+  const d = { fuente_id: CAJA, fecha: $('k-fecha').value, concepto_id: +$('k-con').value || null, importe: num($('k-imp').value),
+    turno: v('k-tur'), cliente_id: v('k-cli'), tercero_id: v('k-ter'), prestamo_id: v('k-pre'), fuente_destino_id: v('k-des'), sentido: v('k-sen'),
+    comprobante: $('k-comp').value, observacion: $('k-obs').value };
+  if (!d.concepto_id) return $('k-msg').innerHTML = '<div class="msg err">Elegí el concepto</div>';
+  $('k-guardar').disabled = true;
+  const j = await api('/api/caja', d); $('k-guardar').disabled = false;
+  $('k-msg').innerHTML = `<div class="msg ${j.ok ? 'ok i' : 'err'}">${j.ok ? `<cpn-i n="ok"></cpn-i><div>Guardado${j.saldo != null ? ' · saldo de la caja ' + pesos(j.saldo) : ''}${j.par_id ? ' · se cargó la otra punta del pase' : ''}${j.deposito_id ? ' · administración ya lo ve en Depósitos' : ''}${(j.alertas || []).length ? '<br>' + j.alertas.map(x => esc(x.msg)).join('<br>') : ''}</div>` : esc(j.error)}</div>`;
+  if (j.ok) { $('k-imp').value = $('k-comp').value = $('k-obs').value = ''; cargarPerfil(); cargarCaja(); }
+};
+function totalArqueo() {
+  let t = num($('q-otros').value) || 0;
+  $('q-bill').querySelectorAll('input').forEach(i => t += (+i.dataset.b) * (parseInt(i.value) || 0));
+  const saldo = CAJA_LIBRO && CAJA_LIBRO.saldo_actual, dif = saldo == null ? null : t - saldo;
+  $('q-tot').innerHTML = `<div><small>Contado</small><b>${pesos(t)}</b></div><div><small>Saldo del sistema (hoy)</small><b>${pesos(saldo)}</b></div>` +
+    (t ? `<div class="${Math.abs(dif) > +(PF.tolerancia_caja || 500) ? 'dn' : 'ok'}"><small>Diferencia</small><b>${pesos(dif)}</b></div>` : '');
+}
+$('q-guardar').onclick = async () => {
+  const billetes = {}; $('q-bill').querySelectorAll('input').forEach(i => { if (parseInt(i.value) > 0) billetes[i.dataset.b] = parseInt(i.value); });
+  const j = await api('/api/caja/arqueo', { fuente_id: CAJA, fecha: $('q-fecha').value, billetes, otros: num($('q-otros').value), observacion: $('q-obs').value });
+  $('q-msg').innerHTML = `<div class="msg ${!j.ok ? 'err' : Math.abs(j.diferencia) > j.tolerancia ? 'wa' : 'ok'}">${j.ok ? `Arqueo guardado: contado ${pesos(j.total)} contra ${pesos(j.saldo_sistema)} del sistema → diferencia ${pesos(j.diferencia)}${Math.abs(j.diferencia) > j.tolerancia ? '. Se avisó a administración.' : '.'}` : esc(j.error)}</div>`;
+  if (j.ok) { $('q-bill').querySelectorAll('input').forEach(i => i.value = ''); $('q-otros').value = $('q-obs').value = ''; cargarCaja(); }
+};
+
+// ================= DEPÓSITOS Y PAGOS =================
+$('d-desde').onchange = $('d-hasta').onchange = cargarDepositos;
+async function cargarDepositos() {
+  if (!$('d-desde').value) { $('d-desde').value = String(PF.hoy).slice(0, 8) + '01'; $('d-hasta').value = PF.hoy; }
+  $('d-res').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  const j = await api('/api/depositos' + qs({ desde: $('d-desde').value, hasta: $('d-hasta').value }));
+  if (!j.ok) return $('d-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  const sinc = j.depositos.filter(d => !d.controlado);
+  ['n-depositos'].forEach(i => { $(i).hidden = !sinc.length; $(i).textContent = sinc.length; });
+  $('d-res').innerHTML = `<h3 style="margin-top:0">Por destino</h3><table><thead><tr><th>Destino</th><th class="r">De la caja</th><th class="r">Desde el banco</th><th class="r">Total</th></tr></thead><tbody>` +
+    j.por_destino.map(x => `<tr><td>${esc(x.destino)}</td><td class="r">${pesos(x.de_caja)}</td><td class="r">${pesos(x.desde_banco)}</td><td class="r"><b>${pesos(+x.de_caja + +x.desde_banco)}</b></td></tr>`).join('') + '</tbody></table>' +
+    `<h3>Detalle</h3><div class="list"><table><thead><tr><th></th><th>Fecha</th><th>Sale de</th><th>Destino</th><th>Detalle</th><th class="r">Importe</th><th>Cargó</th></tr></thead><tbody>` +
+    j.depositos.map(d => `<tr><td>${d.controlado ? '<span class="pill ok">✓</span>' : `<input type="checkbox" data-d="${d.id}">`}</td><td>${fdia(d.fecha)}</td><td>${esc(d.sale_de_caja ? d.caja : 'Banco')}</td>
+      <td>${esc(d.destino || 'Sin identificar')}</td><td>${esc([d.comprobante, d.observacion].filter(Boolean).join(' · '))}</td><td class="r">${pesos(d.importe)}</td><td>${esc(d.autor || '')}</td></tr>`).join('') +
+    '</tbody></table></div>' + (sinc.length && tiene('pagos') ? `<div class="row" style="margin-top:8px"><button class="btn" id="d-ctrl">Marcar como controlados en el banco</button></div>` : '');
+  if ($('d-ctrl')) $('d-ctrl').onclick = async () => {
+    const ids = [...$('d-res').querySelectorAll('[data-d]:checked')].map(c => +c.dataset.d); if (!ids.length) return toast('Marcá los depósitos que viste en el banco');
+    const r = await api('/api/depositos', { controlar: ids }); toast(r.ok ? `${r.controlados} controlados` : r.error); if (r.ok) cargarDepositos();
+  };
+  $('d-alta-card').hidden = !tiene('pagos');
+}
+$('d-guardar').onclick = async () => {
+  const j = await api('/api/depositos', { alta: { fecha: $('d-fecha').value, importe: num($('d-imp').value), tercero_id: +$('d-ter').value || null,
+    prestamo_id: $('d-pre').value || null, comprobante: $('d-comp').value, observacion: $('d-obs').value } });
+  $('d-msg').innerHTML = `<div class="msg ${j.ok ? 'ok' : 'err'}">${j.ok ? 'Guardado' : esc(j.error)}</div>`;
+  if (j.ok) { $('d-imp').value = $('d-comp').value = $('d-obs').value = ''; cargarDepositos(); }
+};
+
+// ================= PRÉSTAMOS =================
+const TIPO_PM = { entrega: 'Entrega', devolucion: 'Devolución', compensacion: 'Compensación', interes: 'Interés', ajuste: 'Ajuste' };
+const mon = (n, m) => m === 'USD' ? 'U$S ' + fmt(n) : pesos(n);
+$('r-medio').onchange = () => $('r-chq-f').hidden = $('r-venc-f').hidden = $('r-medio').value !== 'cheque';
+async function cargarPrestamos() {
+  const j = await api('/api/prestamos'); if (!j.ok) return $('r-lista').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  $('r-pre').innerHTML = opts(j.prestamos.filter(p => p.estado === 'vigente').map(p => ({ id: p.id, nombre: `${p.tercero} · ${p.descripcion} (${p.moneda})` })), 'Elegí el préstamo');
+  $('r-cheques').innerHTML = !j.cheques.length ? '' : `<div class="msg wa"><b>Cheques pendientes</b><table style="margin-top:6px"><tbody>` +
+    j.cheques.map(c => `<tr><td>${c.vencimiento < j.hoy ? '<span class="pill dn">vencido</span>' : '<span class="pill wa">pendiente</span>'} ${fdia(c.vencimiento)}</td><td>${esc(c.tercero)}</td><td>${esc(c.numero || '')} ${esc(c.descripcion || '')}</td><td class="r">${pesos(c.importe)}</td>
+      <td><button class="btn sec sm" data-chq="${c.id}" data-e="pagado">Pagado</button> <button class="btn sec sm" data-chq="${c.id}" data-e="compensado">Compensado</button></td></tr>`).join('') + '</tbody></table></div>';
+  $('r-cheques').querySelectorAll('[data-chq]').forEach(b => b.onclick = async () => {
+    const r = await api('/api/prestamos', { cheque: { id: +b.dataset.chq, estado: b.dataset.e } }); toast(r.ok ? 'Cheque actualizado' : r.error || 'No se pudo'); cargarPrestamos(); });
+  $('r-lista').innerHTML = j.prestamos.map(p => `<details class="pr"><summary><b>${esc(p.tercero)}</b><span>${esc(p.descripcion)}</span>
+      <span class="pill ${p.estado === 'vigente' ? 'wa' : 'mu'}">${p.estado}</span><span class="pill mu">${p.sentido === 'otorgado' ? 'prestamos nosotros' : 'nos prestan'}</span>
+      <span style="margin-left:auto">Saldo <b>${mon(p.saldo, p.moneda)}</b></span></summary>
+      <div class="ctrl"><div><small>Entregado + intereses</small><b>${mon(p.entregado, p.moneda)}</b></div><div><small>Devuelto / compensado</small><b>${mon(p.devuelto, p.moneda)}</b></div>
+      <div><small>Cheques pendientes</small><b>${p.cheques_pendientes}</b></div></div>
+      <div class="tbl"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Medio</th><th>Detalle</th><th class="r">Importe</th><th>Cargó</th></tr></thead><tbody>` +
+      p.movimientos.map(m => `<tr><td>${fdia(m.fecha)}</td><td>${TIPO_PM[m.tipo] || m.tipo}</td><td>${esc(m.medio || '')}${m.cheque_numero ? ' N° ' + esc(m.cheque_numero) : ''}${m.cheque_vencimiento ? ' · vence ' + fdia(m.cheque_vencimiento) : ''}</td>
+        <td>${esc(m.descripcion || '')}</td><td class="r">${mon(m.importe, p.moneda)}</td><td>${esc(m.autor || '')}</td></tr>`).join('') +
+      `</tbody></table></div><div class="row" style="margin-top:8px"><button class="btn sec sm" data-canc="${p.id}">${p.estado === 'vigente' ? 'Marcar cancelado' : 'Volver a vigente'}</button></div></details>`).join('');
+  $('r-lista').querySelectorAll('[data-canc]').forEach(b => b.onclick = async () => { const r = await api('/api/prestamos', { cancelar: +b.dataset.canc }); toast(r.ok ? 'Listo' : 'No se pudo'); cargarPrestamos(); cargarPerfil(); });
+}
+$('r-guardar').onclick = async () => {
+  const j = await api('/api/prestamos', { mov: { prestamo_id: +$('r-pre').value || null, tipo: $('r-tipo').value, fecha: $('r-fecha').value, importe: num($('r-imp').value),
+    medio: $('r-medio').value, cheque_numero: $('r-chq').value, cheque_vencimiento: $('r-medio').value === 'cheque' ? $('r-venc').value : '', descripcion: $('r-obs').value } });
+  $('r-msg').innerHTML = `<div class="msg ${j.ok ? 'ok' : 'err'}">${j.ok ? 'Guardado' : esc(j.error)}</div>`;
+  if (j.ok) { $('r-imp').value = $('r-chq').value = $('r-obs').value = ''; cargarPrestamos(); }
+};
+$('r-alta').onclick = async () => {
+  const j = await api('/api/prestamos', { alta: { tercero_id: +$('r-ter').value || null, sentido: $('r-sen').value, moneda: $('r-mon').value, fecha: $('r-fal').value, descripcion: $('r-des').value } });
+  $('r-msg').innerHTML = `<div class="msg ${j.ok ? 'ok' : 'err'}">${j.ok ? 'Préstamo creado: ahora cargale la entrega arriba' : esc(j.error)}</div>`;
+  if (j.ok) { $('r-des').value = ''; await cargarPerfil(); cargarPrestamos(); }
+};
+
+// ================= PRECIOS =================
+async function cargarPrecios() {
+  const j = await api('/api/precios'); if (!j.ok) return $('pr-hist').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  const ult = {}; j.historia.slice().reverse().forEach(h => Object.assign(ult, h.precios));
+  $('pr-prods').innerHTML = j.productos.map(p => `<div class="fld"><label>${esc(p.nombre)}</label><input class="num" inputmode="decimal" data-p="${p.id}" placeholder="${ult[p.id] ? fmt(ult[p.id]) : '0'}"></div>`).join('');
+  $('pr-guardar').hidden = !tiene('precios');
+  $('pr-hist').innerHTML = !j.historia.length ? '<p class="mu">Sin precios cargados.</p>' :
+    `<table><thead><tr><th>Desde</th><th>Turno</th>${j.productos.map(p => `<th class="r">${esc(p.nombre)}</th>`).join('')}</tr></thead><tbody>` +
+    j.historia.map(h => `<tr><td>${fdia(h.desde)}</td><td>${esc(h.turno || '')}</td>${j.productos.map(p => `<td class="r">${h.precios[p.id] != null ? pesos(h.precios[p.id]) : ''}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+}
+$('pr-guardar').onclick = async () => {
+  const precios = [...$('pr-prods').querySelectorAll('[data-p]')].filter(i => num(i.value) > 0).map(i => ({ producto_id: +i.dataset.p, precio: num(i.value) }));
+  const j = await api('/api/precios', { fecha: $('pr-fecha').value, turno: $('pr-tur').value, precios });
+  $('pr-msg').innerHTML = `<div class="msg ${j.ok ? 'ok' : 'err'}">${j.ok ? `Guardados ${j.guardados} precios · se avisó a la caja` : esc(j.error)}</div>`;
+  if (j.ok) cargarPrecios();
+};
+
+// ================= AVISOS =================
+async function cargarAvisos() {
+  const j = await api('/api/avisos'); if (!j.ok) return $('av-lista').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  pintarBadgeAvisos(j.sin_leer);
+  const IR = { tiradas: 'caja', depositos: 'depositos', cheque: 'prestamos', precio: 'precios', arqueo: 'caja' };
+  $('av-lista').innerHTML = (!j.calculados.length && !j.avisos.length) ? '<p class="mu">No hay avisos. Todo al día.</p>' :
+    j.calculados.map(a => `<div class="av-item nuevo"><cpn-i n="alerta" t></cpn-i><div><b>${esc(a.titulo)}</b><small>${esc(a.detalle || '')}</small></div>${IR[a.tipo] ? `<button class="btn sec sm" data-ir="${IR[a.tipo]}">Ver</button>` : ''}</div>`).join('') +
+    j.avisos.map(a => `<div class="av-item ${a.leido ? '' : 'nuevo'}"><cpn-i n="${a.leido ? 'ok' : 'alerta'}" t></cpn-i><div><b>${esc(a.titulo)}</b><small>${esc(a.detalle || '')}</small>
+      <small>${esc(a.de || 'Sistema')} · ${new Date(a.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</small></div>
+      ${a.leido ? '' : `<button class="btn sec sm" data-leido="${a.id}">Leído</button>`}</div>`).join('');
+  $('av-lista').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irA(b.dataset.ir));
+  $('av-lista').querySelectorAll('[data-leido]').forEach(b => b.onclick = async () => { await api('/api/avisos/leido', { ids: [+b.dataset.leido] }); cargarAvisos(); });
+  $('av-todos').onclick = async () => { const ids = j.avisos.filter(a => !a.leido).map(a => a.id); if (ids.length) await api('/api/avisos/leido', { ids }); cargarAvisos(); };
+}
+
+Promise.all([cargarInicio(), cargarPerfil()]).then(([, visibles]) => {
+  pintarChat();
+  if (visibles && !visibles.includes('cierre')) irA(tiene('caja') ? 'caja' : visibles[0]);
+});
+setInterval(() => { if (!document.hidden) api('/api/perfil').then(j => j.ok && pintarBadgeAvisos(j.avisos_sin_leer)); }, 120000);
 </script>
 </body>
 </html>
