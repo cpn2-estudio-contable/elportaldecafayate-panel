@@ -34,7 +34,7 @@ const RUTAS = {
   // carga asistida por IA (db/12_carga_ia.sql): cierres de turno (PDF), bancos (Excel), stock y seguimiento de cobros
   'GET /api/cargaia/inicio': 'cargaia_inicio',      // turnos, medios, productos, bancos, pendientes, stock y últimas cargas
   'GET /api/operario/pendientes': 'operario_pendientes', // ?dias: qué cierres y extractos faltan
-  'POST /api/cierre/confirmar': 'cierre_confirmar', // {lectura_id, fecha, turno, ..., combustibles, cobros, gastos, otros_ingresos, cambios}
+  'POST /api/cierre/confirmar': 'cierre_confirmar', // {lectura_id, sistema, fecha, turno, numero_cierre, ..., resumen, combustibles, cobros, remitos, tiradas, gastos, otros_ingresos, totalizadores, cambios}
   'GET /api/cierre/lista': 'cierre_listar',         // ?desde&hasta  |  ?id
   'POST /api/cierre/anular': 'cierre_anular',       // {id, motivo}: los litros vuelven al stock
   'GET /api/stock': 'stock_estado',
@@ -42,6 +42,9 @@ const RUTAS = {
   'POST /api/banco/confirmar': 'banco_confirmar',   // {lectura_id, banco, cuenta, reemplazar?, dias:[{fecha, saldo_inicial, saldo_final, grupos}], cambios}
   'GET /api/banco/lista': 'banco_listar',           // ?desde&hasta&banco
   'GET /api/seguimiento/cobros': 'seguimiento_cobros', // ?anio&mes: vendido (cierres) vs acreditado (bancos)
+  // cierre de Z-System (db/13_cierre_zsystem.sql): remitos por cliente, tiradas y gastos
+  'GET /api/playa/seguimiento': 'playa_seguimiento', // ?desde&hasta: remitos por cliente, tiradas (y huecos en la numeración), gastos por concepto
+  'POST /api/gasto/concepto': 'concepto_gasto_clasificar', // auditor: {id, tipo: fijo|variable|sin_clasificar, rubro}
 };
 const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar']);   // admiten hasta 80 KB
 

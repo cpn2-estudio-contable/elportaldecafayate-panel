@@ -144,6 +144,7 @@ tfoot td{font-weight:700;border-bottom:0}
  <button class="nv tab on" data-tab="cierre"><cpn-i n="documento" t></cpn-i>Cierre de turno<span class="n" id="n-cierre" hidden></span></button>
  <button class="nv tab" data-tab="banco"><cpn-i n="banco" t></cpn-i>Bancos<span class="n" id="n-banco" hidden></span></button>
  <button class="nv tab" data-tab="stock"><cpn-i n="combustible" t></cpn-i>Stock</button>
+ <button class="nv tab" data-tab="playa"><cpn-i n="registro" t></cpn-i>Remitos, tiradas y gastos</button>
  <button class="nv tab" data-tab="seg"><cpn-i n="tarjeta" t></cpn-i>Seguimiento de cobros</button>
  <div class="grp">Otras cargas</div>
  <a class="nv" href="carga.html"><cpn-i n="cargar" t></cpn-i><span>Carga manual<small>Movimientos · mis cargas</small></span></a>
@@ -163,7 +164,7 @@ tfoot td{font-weight:700;border-bottom:0}
   <section class="view on" id="v-cierre">
    <div class="card">
     <h2><cpn-i n="documento" t></cpn-i>Cierre de turno (PDF)</h2>
-    <p class="sub">Subí el PDF de la planilla del cierre. La IA controla que sea un cierre de turno y deja todo precargado: litros vendidos, cobros por medio, gastos y caja. Vos revisás, corregís si hace falta y confirmás.</p>
+    <p class="sub">Subí el PDF del cierre de turno de Z-System (la "Reimpresión de cierre de turno"). La IA controla que sea un cierre y deja todo precargado: litros por producto, remitos por cliente, tiradas, tarjetas, gastos y caja. Vos revisás, corregís si hace falta y confirmás.</p>
     <div id="c-subir">
      <label class="drop" id="c-drop"><input type="file" id="c-file" accept="application/pdf,.pdf" hidden>
       <cpn-i n="documento" t></cpn-i><b>Arrastrá el PDF acá o tocá para elegirlo</b><small>Un PDF por turno · hasta 8 MB</small></label>
@@ -221,6 +222,16 @@ tfoot td{font-weight:700;border-bottom:0}
    </div>
   </section>
 
+  <!-- ================= REMITOS, TIRADAS Y GASTOS ================= -->
+  <section class="view" id="v-playa">
+   <div class="card">
+    <h2><cpn-i n="registro" t></cpn-i>Remitos, tiradas y gastos</h2>
+    <p class="sub">Sale de los cierres de turno de Z-System: qué debe cada cliente por remitos, cuánto efectivo entregaron los playeros en tiradas (y si falta algún número) y en qué se gastó la caja de cada turno.</p>
+    <div class="row" style="margin-bottom:10px"><div class="fld"><label>Desde</label><input type="date" id="p-desde"></div><div class="fld"><label>Hasta</label><input type="date" id="p-hasta"></div></div>
+    <div id="p-res"></div>
+   </div>
+  </section>
+
   <!-- ================= SEGUIMIENTO ================= -->
   <section class="view" id="v-seg">
    <div class="card">
@@ -252,6 +263,7 @@ tfoot td{font-weight:700;border-bottom:0}
  <button class="tab on" data-tab="cierre"><cpn-i n="documento" t></cpn-i>Cierre<span class="n" id="n-cierre2" hidden></span></button>
  <button class="tab" data-tab="banco"><cpn-i n="banco" t></cpn-i>Bancos<span class="n" id="n-banco2" hidden></span></button>
  <button class="tab" data-tab="stock"><cpn-i n="combustible" t></cpn-i>Stock</button>
+ <button class="tab" data-tab="playa"><cpn-i n="registro" t></cpn-i>Playa</button>
  <button class="tab" data-tab="seg"><cpn-i n="tarjeta" t></cpn-i>Cobros</button>
  <button data-asis><cpn-i n="chispa" t></cpn-i>Asistente</button>
 </nav>
@@ -304,14 +316,14 @@ async function cargarInicio() {
   $('s-fecha').value = $('s-fecha').value || j.hoy;
   if (!$('g-mes').value) $('g-mes').value = String(j.hoy).slice(0, 7);
 }
-const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', seg: 'Seguimiento de cobros' };
+const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', playa: 'Remitos, tiradas y gastos', seg: 'Seguimiento de cobros' };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => irA(t.dataset.tab));
 document.querySelector('[data-asis]').onclick = () => document.querySelector('.asis').scrollIntoView({ behavior: 'smooth', block: 'start' });
 function irA(tab) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
   $('tit').textContent = TIT[tab] || ''; window.scrollTo({ top: 0 });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
-  if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg();
+  if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg(); if (tab === 'playa') cargarPlaya();
 }
 $('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.replace('./'); };
 
@@ -357,7 +369,7 @@ async function leerCierre(f) {
   $('c-res').innerHTML = '';
   if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return $('c-res').innerHTML = `<div class="msg err">El archivo tiene que ser un PDF.</div>`;
   if (f.size > 8 * 1024 * 1024) return $('c-res').innerHTML = `<div class="msg err">El PDF supera 8 MB.</div>`;
-  const pasos = ['Subiendo el PDF', 'La IA controla que sea un cierre de turno', 'Leyendo litros, cobros, gastos y caja'];
+  const pasos = ['Subiendo el PDF', 'La IA controla que sea un cierre de turno', 'Leyendo litros, remitos, tiradas, tarjetas, gastos y caja'];
   prog($('c-prog'), pasos, 0); $('c-subir').hidden = true;
   const b64 = await new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = mal; r.readAsDataURL(f); });
   prog($('c-prog'), pasos, 1); const t = setTimeout(() => prog($('c-prog'), pasos, 2), 4000);
@@ -389,43 +401,65 @@ function set(o, p, v) { const k = p.split('.'); const u = k.pop(); k.reduce((a, 
 
 function pintarCierre() {
   const turnos = INI.turnos.map(t => ({ v: t, t })), prods = INI.productos.map(p => ({ v: p.id, t: p.nombre }));
-  const medios = [...new Set([...INI.medios_pago, 'Cuenta corriente / Remitos', 'Otro', ...C.cobros.map(c => c.medio)])].map(m => ({ v: m, t: m }));
+  const medios = [...new Set([...INI.medios_pago.filter(m => !/cuenta corriente/i.test(m)), 'Otro', ...C.cobros.map(c => c.medio)])].filter(Boolean).map(m => ({ v: m, t: m }));
   const fila = (lista, i, celdas) => `<tr>${celdas}<td><button class="x" data-del="${lista}.${i}" title="Quitar">✕</button></td></tr>`;
   const conf = { alta: 'ok', media: 'wa', baja: 'dn' }[C.confianza] || 'mu';
+  const fh = t => t ? `${fdia(t)} ${String(t).slice(11, 16)}` : '—';
+  const surt = surtidoresPorProducto();
   $('c-res').innerHTML = `
+   <datalist id="dl-clientes">${(INI.clientes_remito || []).map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist>
    <div class="msg inf i"><cpn-i n="documento"></cpn-i><div><b>${esc(C._nombre)}</b> · La IA lo reconoció como <b>${esc(C.tipo_documento || 'cierre de turno')}</b> · confianza <span class="pill ${conf}">${esc(C.confianza || '—')}</span>
      <br><small>Revisá los datos. Lo que cambies queda resaltado en amarillo y se registra.</small></div></div>
-   ${C.advertencias.length ? `<div class="msg wa"><b>La IA te pide que revises:</b><ul>${C.advertencias.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
+   ${C.advertencias.length ? `<div class="msg wa"><b>Revisá:</b><ul>${C.advertencias.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
    <div class="row">
+    <div class="fld" style="width:110px"><label>N° de cierre</label>${inputC('numero_cierre', 'txt')}</div>
     <div class="fld"><label>Fecha</label>${inputC('fecha', 'date')}</div>
     <div class="fld"><label>Turno ${C.turno_texto ? `<span class="mu">(PDF: ${esc(C.turno_texto)})</span>` : ''}</label>${selC('turno', turnos, 'Elegí el turno')}</div>
-    <div class="fld" style="flex:1"><label>Responsable</label>${inputC('responsable', 'txt')}</div>
-    <div class="fld"><label>N° de cierre</label>${inputC('numero_cierre', 'txt')}</div>
-    <div class="fld" style="width:80px"><label>Apertura</label>${inputC('hora_apertura', 'txt')}</div>
-    <div class="fld" style="width:80px"><label>Cierre</label>${inputC('hora_cierre', 'txt')}</div>
+    <div class="fld" style="flex:1"><label>Cerrado por</label>${inputC('responsable', 'txt')}</div>
    </div>
+   <p class="mu" style="margin:8px 0 0;font-size:12px">Desde ${esc(fh(C.desde))} hasta ${esc(fh(C.hasta))}${C.centro_costo ? ` · ${esc(C.centro_costo)}` : ''}${C.empleados && C.empleados.length ? ` · Empleados: ${esc(C.empleados.join(', '))}` : ''}${C.despachos != null ? ` · ${esc(C.despachos)} despachos` : ''}${C.facturas != null ? ` · ${esc(C.facturas)} facturas` : ''}${C.estado_origen ? ` · ${esc(C.estado_origen)}` : ''}</p>
+
    <h3><cpn-i n="combustible" t></cpn-i>Combustible vendido <span class="mu" style="font-weight:400">(se descuenta del stock)</span></h3>
-   <table><thead><tr><th>Producto</th><th class="mu">En el PDF</th><th class="r">Litros</th><th class="r">Precio</th><th class="r">Importe</th><th></th></tr></thead><tbody>
-    ${C.combustibles.map((c, i) => fila('combustibles', i, `<td>${selC(`combustibles.${i}.producto_id`, prods, 'Elegí…')}</td><td class="mu">${esc(c.producto_texto || '')}</td>
-      <td>${inputC(`combustibles.${i}.litros`, 'num')}</td><td>${inputC(`combustibles.${i}.precio`, 'num')}</td><td>${inputC(`combustibles.${i}.importe`, 'num')}</td>`)).join('')}
-   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="combustibles">+ Agregar producto</button></td><td></td><td class="r" id="t-lit"></td><td></td><td class="r" id="t-comb"></td><td></td></tr></tfoot></table>
-   <h3><cpn-i n="caja" t></cpn-i>Otros ingresos del turno <span class="mu" style="font-weight:400">(tienda, lubricantes…)</span></h3>
+   <table><thead><tr><th>Producto</th><th class="mu">En el PDF</th><th class="r">Litros</th><th class="r">Surtidores</th><th class="r">Precio</th><th class="r">Importe</th><th></th></tr></thead><tbody>
+    ${C.combustibles.map((c, i) => { const s = c.producto_id != null ? surt[c.producto_id] : null, okS = s == null || Math.abs(s - (num(c.litros) || 0)) <= 0.05;
+      return fila('combustibles', i, `<td>${selC(`combustibles.${i}.producto_id`, prods, 'Elegí…')}</td><td class="mu">${esc(c.producto_texto || '')}</td>
+      <td>${inputC(`combustibles.${i}.litros`, 'num')}</td><td class="r" style="color:${okS ? 'var(--mu)' : 'var(--dn)'}" title="Litros según los totalizadores de los surtidores">${s == null ? '' : fmt(s)}</td>
+      <td>${inputC(`combustibles.${i}.precio`, 'num')}</td><td>${inputC(`combustibles.${i}.importe`, 'num')}</td>`); }).join('')}
+   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="combustibles">+ Agregar producto</button></td><td></td><td class="r" id="t-lit"></td><td></td><td></td><td class="r" id="t-comb"></td><td></td></tr></tfoot></table>
+
+   <h3><cpn-i n="caja" t></cpn-i>Ventas de stock <span class="mu" style="font-weight:400">(hielo, lubricantes…)</span></h3>
    <table><tbody>${C.otros_ingresos.map((c, i) => fila('otros_ingresos', i, `<td>${inputC(`otros_ingresos.${i}.concepto`, 'txt')}</td><td style="width:180px">${inputC(`otros_ingresos.${i}.importe`, 'num')}</td>`)).join('')}</tbody>
    <tfoot><tr><td><button class="btn sec sm" data-add="otros_ingresos">+ Agregar</button></td><td class="r" id="t-otros"></td><td></td></tr></tfoot></table>
-   <h3><cpn-i n="tarjeta" t></cpn-i>Cobros por medio <span class="mu" style="font-weight:400">(tarjetas y transferencias se siguen hasta que entren al banco)</span></h3>
-   <table><thead><tr><th>Medio</th><th>Detalle (marca / lote / cliente)</th><th class="r">Cupones</th><th class="r">Importe</th><th></th></tr></thead><tbody>
+
+   <h3><cpn-i n="registro" t></cpn-i>Remitos <span class="mu" style="font-weight:400">(lo que se llevan los clientes con cuenta corriente: queda a cobrar a cada cliente)</span></h3>
+   <table><thead><tr><th>Remito</th><th>Cliente</th><th class="mu">En el PDF</th><th class="r">Importe</th><th></th></tr></thead><tbody>
+    ${C.remitos.map((c, i) => fila('remitos', i, `<td style="width:170px">${inputC(`remitos.${i}.comprobante`, 'txt')}</td>
+      <td>${inputC(`remitos.${i}.cliente`, 'txt', 'list="dl-clientes"')}</td><td class="mu">${esc(c.cliente_texto || '')}</td><td style="width:170px">${inputC(`remitos.${i}.importe`, 'num')}</td>`)).join('')}
+   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="remitos">+ Agregar remito</button></td><td></td><td></td><td class="r" id="t-rem"></td><td></td></tr></tfoot></table>
+
+   <h3><cpn-i n="pesos" t></cpn-i>Tiradas <span class="mu" style="font-weight:400">(efectivo que el playero le entregó al encargado durante el turno)</span></h3>
+   <table><thead><tr><th>Comprobante</th><th>Entregó</th><th class="r">Importe</th><th></th></tr></thead><tbody>
+    ${C.tiradas.map((c, i) => fila('tiradas', i, `<td style="width:170px">${inputC(`tiradas.${i}.comprobante`, 'txt')}</td><td>${inputC(`tiradas.${i}.empleado`, 'txt')}</td>
+      <td style="width:170px">${inputC(`tiradas.${i}.importe`, 'num')}</td>`)).join('')}
+   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="tiradas">+ Agregar tirada</button></td><td></td><td class="r" id="t-tir"></td><td></td></tr></tfoot></table>
+
+   <h3><cpn-i n="tarjeta" t></cpn-i>Tarjetas y otros cobros <span class="mu" style="font-weight:400">(se siguen hasta que entren al banco)</span></h3>
+   <table><thead><tr><th>Medio</th><th>Marca / detalle</th><th>Cupón / lote</th><th class="r">Importe</th><th></th></tr></thead><tbody>
     ${C.cobros.map((c, i) => fila('cobros', i, `<td>${selC(`cobros.${i}.medio`, medios, 'Elegí…')}</td><td>${inputC(`cobros.${i}.detalle`, 'txt')}</td>
-      <td style="width:90px">${inputC(`cobros.${i}.cupones`, 'num')}</td><td style="width:170px">${inputC(`cobros.${i}.importe`, 'num')}</td>`)).join('')}
+      <td style="width:130px">${inputC(`cobros.${i}.lote`, 'txt')}</td><td style="width:170px">${inputC(`cobros.${i}.importe`, 'num')}</td>`)).join('')}
    </tbody><tfoot><tr><td><button class="btn sec sm" data-add="cobros">+ Agregar cobro</button></td><td></td><td></td><td class="r" id="t-cob"></td><td></td></tr></tfoot></table>
+
    <h3><cpn-i n="impuestos" t></cpn-i>Gastos pagados con la caja del turno</h3>
-   <table><thead><tr><th>Concepto</th><th>Comprobante</th><th class="r">Importe</th><th></th></tr></thead><tbody>
-    ${C.gastos.map((c, i) => fila('gastos', i, `<td>${inputC(`gastos.${i}.concepto`, 'txt')}</td><td style="width:160px">${inputC(`gastos.${i}.comprobante`, 'txt')}</td><td style="width:170px">${inputC(`gastos.${i}.importe`, 'num')}</td>`)).join('')}
-   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="gastos">+ Agregar gasto</button></td><td></td><td class="r" id="t-gas"></td><td></td></tr></tfoot></table>
+   <table><thead><tr><th>Concepto</th><th>Comprobante</th><th>Pagó</th><th class="r">Importe</th><th></th></tr></thead><tbody>
+    ${C.gastos.map((c, i) => fila('gastos', i, `<td>${inputC(`gastos.${i}.concepto`, 'txt')}</td><td style="width:160px">${inputC(`gastos.${i}.comprobante`, 'txt')}</td>
+      <td>${inputC(`gastos.${i}.empleado`, 'txt')}</td><td style="width:170px">${inputC(`gastos.${i}.importe`, 'num')}</td>`)).join('')}
+   </tbody><tfoot><tr><td><button class="btn sec sm" data-add="gastos">+ Agregar gasto</button></td><td></td><td></td><td class="r" id="t-gas"></td><td></td></tr></tfoot></table>
+
    <h3><cpn-i n="pesos" t></cpn-i>Caja del turno</h3>
    <div class="row">
-    <div class="fld"><label>Total vendido (según el cierre)</label>${inputC('total_ventas', 'num')}</div>
-    <div class="fld"><label>Efectivo que debía haber</label>${inputC('efectivo_esperado', 'num', 'placeholder="se calcula"')}</div>
-    <div class="fld"><label>Efectivo rendido / entregado</label>${inputC('efectivo_declarado', 'num')}</div>
+    <div class="fld"><label>Total bruto (según el cierre)</label>${inputC('resumen.total_bruto', 'num')}</div>
+    <div class="fld"><label>Total a rendir (calculado)</label><input class="num" id="c-rendir" disabled></div>
+    <div class="fld"><label>Declarado en efectivo</label>${inputC('efectivo_declarado', 'num')}</div>
     <div class="fld" style="flex:1"><label>Observación</label>${inputC('observacion', 'txt', 'maxlength="500"')}</div>
    </div>
    <div class="ctrl" id="c-ctrl"></div>
@@ -442,38 +476,57 @@ function pintarCierre() {
   R.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const [l, i] = b.dataset.del.split('.'); C[l].splice(+i, 1); CO[l] && CO[l].splice(+i, 1); pintarCierre(); });
   R.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const l = b.dataset.add;
     C[l].push({ combustibles: { producto_id: null, producto_texto: '(agregado)', litros: null, precio: null, importe: null },
-      otros_ingresos: { concepto: '', importe: null }, cobros: { medio: '', detalle: '', cupones: null, importe: null },
-      gastos: { concepto: '', comprobante: '', importe: null } }[l]); pintarCierre(); });
+      otros_ingresos: { concepto: '', importe: null }, cobros: { medio: '', detalle: '', lote: '', cupones: null, importe: null },
+      remitos: { comprobante: '', cliente: '', cliente_texto: '', importe: null }, tiradas: { comprobante: '', empleado: C.responsable || '', importe: null },
+      gastos: { concepto: '', comprobante: '', empleado: '', importe: null } }[l]); pintarCierre(); });
   $('c-desc').onclick = () => { C = null; $('c-res').innerHTML = ''; $('c-subir').hidden = false; };
   $('c-conf').onclick = confirmarCierre;
   controlesCierre();
 }
-const suma = (l, k) => l.reduce((t, x) => t + (num(x[k]) || 0), 0);
+const suma = (l, k) => (l || []).reduce((t, x) => t + (num(x[k]) || 0), 0);
+function surtidoresPorProducto() {     // litros por producto según los totalizadores (final − inicial)
+  const r = {};
+  for (const t of C.totalizadores || []) if (t.producto_id != null && t.inicial != null && t.final != null) r[t.producto_id] = (r[t.producto_id] || 0) + (t.final - t.inicial);
+  return r;
+}
 function calcCierre() {
   const comb = suma(C.combustibles, 'importe'), otros = suma(C.otros_ingresos, 'importe'), cob = suma(C.cobros, 'importe'), gas = suma(C.gastos, 'importe');
-  const efe = C.cobros.filter(c => /efectivo/i.test(c.medio || '')).reduce((t, c) => t + (num(c.importe) || 0), 0);
-  const esperado = C.efectivo_esperado != null ? C.efectivo_esperado : efe - gas;
-  return { comb, otros, cob, gas, lit: suma(C.combustibles, 'litros'), efe, esperado, ventas: C.total_ventas,
-    dif: C.efectivo_declarado != null ? C.efectivo_declarado - esperado : null };
+  const rem = suma(C.remitos, 'importe'), tir = suma(C.tiradas, 'importe'), tar = suma(C.cobros.filter(c => /^tarjeta/i.test(c.medio || '')), 'importe');
+  const bruto = C.resumen.total_bruto != null ? C.resumen.total_bruto : comb + otros;
+  const rendir = bruto - rem - gas - tir - cob;
+  return { comb, otros, cob, gas, rem, tir, tar, bruto, rendir, lit: suma(C.combustibles, 'litros'),
+    dif: C.efectivo_declarado != null ? C.efectivo_declarado - rendir : null };
 }
 function controlesCierre() {
-  const k = calcCierre(), tol = Number(INI.tolerancia_caja) || 500;
+  const k = calcCierre(), tol = Number(INI.tolerancia_caja) || 500, R = C.resumen || {};
   $('t-lit').textContent = lts(k.lit); $('t-comb').textContent = pesos(k.comb); $('t-otros').textContent = pesos(k.otros);
-  $('t-cob').textContent = pesos(k.cob); $('t-gas').textContent = pesos(k.gas);
-  const caja = (a, b) => a == null || b == null ? 'wa' : Math.abs(a - b) <= Math.max(1, Math.abs(a) * 0.005) ? 'ok' : 'dn';
+  $('t-cob').textContent = pesos(k.cob); $('t-gas').textContent = pesos(k.gas); $('t-rem').textContent = pesos(k.rem); $('t-tir').textContent = pesos(k.tir);
+  $('c-rendir').value = fmt(k.rendir);
+  const igual = (a, b) => Math.abs(a - b) <= 1;
+  // cada sección contra el total que imprimió Z-System en el resumen
+  const secc = [['Combustibles', k.comb, R.combustibles], ['Ventas de stock', k.otros, R.ventas_stock], ['Remitos', k.rem, R.remitos], ['Tiradas', k.tir, R.tiradas],
+    ['Tarjetas', k.tar, R.tarjetas], ['Gastos', k.gas, R.gastos]].filter(([, , pdf]) => pdf != null);
+  const malas = secc.filter(([, det, pdf]) => !igual(det, pdf));
+  const surt = surtidoresPorProducto(), sMal = Object.entries(surt).filter(([id, l]) => Math.abs(l - suma(C.combustibles.filter(c => c.producto_id === +id), 'litros')) > 0.05);
+  const fact = suma(C.facturado, 'importe');
   const lineasMal = C.combustibles.filter(c => c.litros && c.precio && c.importe && Math.abs(c.litros * c.precio - c.importe) > Math.max(1, c.importe * 0.01)).length;
-  const sinProd = C.combustibles.some(c => !c.producto_id), sinMedio = C.cobros.some(c => !c.medio);
-  const yaCargado = INI.pendientes.dias.find(d => d.fecha === C.fecha)?.turnos.find(t => t.turno === C.turno)?.cargado;
   const ctr = [
-    ['Ventas: combustible + otros', pesos(k.comb + k.otros) + (k.ventas != null ? ` / ${pesos(k.ventas)}` : ''), k.ventas == null ? 'wa' : caja(k.comb + k.otros, k.ventas)],
-    ['Cobros vs. total vendido', pesos(k.cob) + (k.ventas != null ? ` / ${pesos(k.ventas)}` : ''), k.ventas == null ? 'wa' : caja(k.cob, k.ventas)],
+    ['Detalle vs. resumen del PDF', malas.length ? malas.map(([t, d, p]) => `${t}: ${pesos(d)} / ${pesos(p)}`).join(' · ') : secc.length ? 'Todo cierra' : 'Sin resumen', malas.length ? 'dn' : secc.length ? 'ok' : 'wa'],
+    ['Total a rendir', pesos(k.rendir) + (R.total_a_rendir != null ? ` / PDF ${pesos(R.total_a_rendir)}` : ''), R.total_a_rendir == null ? 'wa' : igual(k.rendir, R.total_a_rendir) ? 'ok' : 'dn'],
+    ['Surtidores vs. litros', !Object.keys(surt).length ? 'Sin totalizadores' : sMal.length ? `${sMal.length} producto${sMal.length > 1 ? 's' : ''} no cierra${sMal.length > 1 ? 'n' : ''}` : 'Cierra', !Object.keys(surt).length ? 'wa' : sMal.length ? 'dn' : 'ok'],
     ['Litros × precio = importe', lineasMal ? `${lineasMal} línea${lineasMal > 1 ? 's' : ''} no cierra${lineasMal > 1 ? 'n' : ''}` : 'Cierra', lineasMal ? 'wa' : 'ok'],
-    ['Diferencia de caja', k.dif == null ? 'Falta el efectivo rendido' : pesos(k.dif) + (k.dif < 0 ? ' (faltante)' : k.dif > 0 ? ' (sobrante)' : ''),
+    ...(C.facturado && C.facturado.length ? [['Facturado vs. despachado', `${pesos(fact)} / ${pesos(k.comb)}`, igual(fact, k.comb) ? 'ok' : 'wa']] : []),
+    ['Diferencia de caja', k.dif == null ? 'Falta el declarado en efectivo' : pesos(k.dif) + (k.dif < 0 ? ' (faltante)' : k.dif > 0 ? ' (sobrante)' : ''),
       k.dif == null ? 'wa' : Math.abs(k.dif) <= tol ? 'ok' : 'dn'],
   ];
   const errores = [];
+  if (!C.numero_cierre) errores.push('Falta el número de cierre');
   if (!C.fecha) errores.push('Falta la fecha'); if (!C.turno) errores.push('Elegí el turno');
-  if (sinProd) errores.push('Elegí el producto de cada línea de combustible'); if (sinMedio) errores.push('Elegí el medio de cada cobro');
+  if (C.combustibles.some(c => !c.producto_id)) errores.push('Elegí el producto de cada línea de combustible');
+  if (C.cobros.some(c => !c.medio)) errores.push('Elegí el medio de cada cobro');
+  if (C.remitos.some(c => !c.cliente || !c.comprobante)) errores.push('Completá número y cliente de cada remito');
+  if (C.tiradas.some(c => !c.comprobante)) errores.push('Completá el número de cada tirada');
+  const yaCargado = INI.pendientes.dias.find(d => d.fecha === C.fecha)?.turnos.find(t => t.turno === C.turno)?.cargado;
   if (yaCargado) errores.push(`Ya hay un cierre cargado para ${fdia(C.fecha)} · ${C.turno}`);
   if (C.fecha && C.fecha > INI.hoy) errores.push('La fecha no puede ser futura');
   $('c-ctrl').innerHTML = ctr.map(([t, v, c]) => `<div class="${c}"><small>${esc(t)}</small><b>${c === 'ok' ? '<cpn-i n="ok"></cpn-i>' : c === 'dn' ? '<cpn-i n="alerta"></cpn-i>' : ''}${esc(v)}</b></div>`).join('') +
@@ -483,27 +536,27 @@ function controlesCierre() {
 function cambios(a, b, p = '') {    // rutas que difieren entre lo que leyó la IA y lo que se confirma
   if (Array.isArray(a) || Array.isArray(b)) { const n = Math.max((a || []).length, (b || []).length), r = [];
     for (let i = 0; i < n; i++) r.push(...cambios((a || [])[i], (b || [])[i], `${p}${i}.`)); return r; }
-  if (a && typeof a === 'object' || b && typeof b === 'object') return Object.keys({ ...a, ...b }).filter(k => !k.startsWith('_') && !['advertencias', 'motivo', 'confianza', 'tipo_documento', 'es_cierre_turno', 'turno_texto', 'producto_texto'].includes(k))
+  if (a && typeof a === 'object' || b && typeof b === 'object') return Object.keys({ ...a, ...b }).filter(k => !k.startsWith('_') && !['advertencias', 'motivo', 'confianza', 'tipo_documento', 'es_cierre_turno', 'turno_texto', 'producto_texto', 'cliente_texto', 'totalizadores', 'facturado'].includes(k))
     .flatMap(k => cambios((a || {})[k], (b || {})[k], `${p}${k}.`));
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (a ?? '') === (b ?? '') ? [] : [{ campo: p.slice(0, -1), ia: a ?? null, final: b ?? null }];
 }
 async function confirmarCierre() {
   const k = calcCierre(), btn = $('c-conf'); btn.disabled = true; btn.textContent = 'Guardando…';
   const dif = cambios(CO0, C).slice(0, 60);
-  const j = await api('/api/cierre/confirmar', { lectura_id: CL, fecha: C.fecha, turno: C.turno, responsable: C.responsable, numero_cierre: C.numero_cierre,
-    hora_apertura: C.hora_apertura, hora_cierre: C.hora_cierre, total_ventas: C.total_ventas, efectivo_esperado: k.esperado,
-    efectivo_declarado: C.efectivo_declarado, observacion: C.observacion, combustibles: C.combustibles, cobros: C.cobros,
-    gastos: C.gastos, otros_ingresos: C.otros_ingresos, cambios: dif });
+  const campos = ['sistema', 'numero_cierre', 'centro_costo', 'desde', 'hasta', 'empleados', 'facturas', 'tickets', 'despachos', 'estado_origen', 'resumen',
+    'fecha', 'turno', 'responsable', 'hora_apertura', 'hora_cierre', 'combustibles', 'otros_ingresos', 'cobros', 'remitos', 'tiradas', 'gastos',
+    'totalizadores', 'facturado', 'efectivo_declarado', 'observacion'];
+  const j = await api('/api/cierre/confirmar', { lectura_id: CL, ...Object.fromEntries(campos.map(c => [c, C[c]])), cambios: dif });
   btn.textContent = 'Confirmar cierre';
   if (!j.ok) { btn.disabled = false; return $('c-msg').innerHTML = `<div class="msg err">${esc(j.error)}</div>`; }
-  $('c-res').innerHTML = `<div class="msg ok i"><cpn-i n="ok"></cpn-i><div>Cierre del ${fdia(C.fecha)} · ${esc(C.turno)} guardado${j.estado === 'observado' ? ' — <b>quedó observado</b> para el auditor' : ''}. ${lts(k.lit)} descontados del stock.
+  $('c-res').innerHTML = `<div class="msg ok i"><cpn-i n="ok"></cpn-i><div>Cierre N° ${esc(C.numero_cierre)} del ${fdia(C.fecha)} · ${esc(C.turno)} guardado${j.estado === 'observado' ? ' — <b>quedó observado</b> para el auditor' : ''}. ${lts(k.lit)} descontados del stock.
     ${j.alertas && j.alertas.length ? `<ul>${j.alertas.map(a => `<li>${esc(a.msg)}</li>`).join('')}</ul>` : ''}</div></div>`;
   $('c-subir').hidden = false; C = null; objetivo = null; cargarInicio();
 }
 function pintarUltCierres(l) {
   $('c-ult').innerHTML = !l.length ? '<p class="mu">Todavía no hay cierres cargados.</p>' :
-    `<table><thead><tr><th>Fecha</th><th>Turno</th><th>Responsable</th><th class="r">Litros</th><th class="r">Vendido</th><th class="r">Dif. caja</th><th>Estado</th><th></th></tr></thead><tbody>` +
-    l.map(c => `<tr><td>${fdia(c.fecha)}</td><td>${esc(c.turno)}</td><td>${esc(c.responsable || '—')}</td><td class="r">${lts(c.litros)}</td><td class="r">${pesos(c.total_ventas)}</td>
+    `<table><thead><tr><th>Fecha</th><th>Turno</th><th>N°</th><th>Responsable</th><th class="r">Litros</th><th class="r">Vendido</th><th class="r">Dif. caja</th><th>Estado</th><th></th></tr></thead><tbody>` +
+    l.map(c => `<tr><td>${fdia(c.fecha)}</td><td>${esc(c.turno)}</td><td>${esc(c.numero_cierre || '—')}</td><td>${esc(c.responsable || '—')}</td><td class="r">${lts(c.litros)}</td><td class="r">${pesos(c.total_ventas)}</td>
       <td class="r">${pesos(c.diferencia_caja)}</td><td><span class="pill ${c.estado === 'observado' ? 'wa' : 'ok'}">${esc(c.estado)}</span>${c.editado ? ' <span class="pill mu" title="Se corrigió algo de lo que leyó la IA">editado</span>' : ''}</td>
       <td><button class="btn dn sm" data-anular="${c.id}">Anular</button></td></tr>`).join('') + '</tbody></table>';
   $('c-ult').querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
@@ -640,6 +693,57 @@ $('s-guardar').onclick = async () => {
   $('s-msg').innerHTML = `<div class="msg ${j.ok ? 'ok i' : 'err'}">${j.ok ? '<cpn-i n="ok"></cpn-i><div>Guardado</div>' : esc(j.error)}</div>`;
   if (j.ok) { $('s-litros').value = $('s-remito').value = $('s-obs').value = ''; cargarStock(); }
 };
+
+// ================= REMITOS, TIRADAS Y GASTOS (de los cierres de Z-System) =================
+$('p-desde').onchange = $('p-hasta').onchange = cargarPlaya;
+const TIPO_GASTO = { fijo: 'Fijo', variable: 'Variable', sin_clasificar: 'Sin clasificar' };
+async function cargarPlaya() {
+  if (!$('p-desde').value) { $('p-desde').value = String(INI.hoy).slice(0, 8) + '01'; $('p-hasta').value = INI.hoy; }
+  $('p-res').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  const j = await api('/api/playa/seguimiento' + qs({ desde: $('p-desde').value, hasta: $('p-hasta').value }));
+  if (!j.ok) return $('p-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  const T = j.totales, sinCobrar = j.clientes.reduce((t, c) => t + Number(c.sin_cobrar || 0), 0);
+  $('p-res').innerHTML = `
+   <div class="ctrl">
+    <div><small>Cierres del período</small><b>${T.cierres}</b></div><div><small>Total bruto</small><b>${pesos(T.bruto)}</b></div>
+    <div><small>Tiradas (efectivo al encargado)</small><b>${pesos(T.tiradas)}</b></div><div><small>Tarjetas</small><b>${pesos(T.tarjetas)}</b></div>
+    <div><small>Remitos del período</small><b>${pesos(T.remitos)}</b></div><div class="${sinCobrar > 0 ? 'wa' : 'ok'}"><small>Remitos sin cobrar (total)</small><b>${pesos(sinCobrar)}</b></div>
+    <div><small>Gastos con la caja del turno</small><b>${pesos(T.gastos)}</b></div>
+    <div class="${Math.abs(T.diferencia_caja) > (Number(INI.tolerancia_caja) || 500) ? 'dn' : 'ok'}"><small>Diferencia de caja acumulada</small><b>${pesos(T.diferencia_caja)}</b></div>
+   </div>
+   <h3><cpn-i n="registro" t></cpn-i>Remitos por cliente</h3>
+   <table><thead><tr><th>Cliente</th><th class="r">Remitos del período</th><th class="r">Importe del período</th><th class="r">Sin cobrar</th><th>Desde</th></tr></thead><tbody>
+   ${j.clientes.map(c => `<tr><td>${esc(c.cliente)}</td><td class="r">${c.remitos}</td><td class="r">${pesos(c.importe)}</td><td class="r"><b>${pesos(c.sin_cobrar)}</b></td>
+     <td>${c.mas_viejo ? fdia(c.mas_viejo) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">Sin remitos</td></tr>'}
+   </tbody></table>
+   <h3><cpn-i n="pesos" t></cpn-i>Tiradas por cierre</h3>
+   ${j.tiradas_huecos.length ? `<div class="msg wa"><b>Faltan números en la numeración de las tiradas</b> (puede faltar cargar un cierre):<ul>${j.tiradas_huecos.map(h =>
+     `<li>${h.cantidad === 1 ? `La ${h.desde}` : `De la ${h.desde} a la ${h.hasta} (${h.cantidad})`}, entre el cierre ${esc(h.despues_de || '—')} y el ${esc(h.antes_de || '—')}</li>`).join('')}</ul></div>` : ''}
+   <table><thead><tr><th>Día</th><th>Turno</th><th>Cierre</th><th>Empleados</th><th class="r">Tiradas</th><th>Numeración</th><th class="r">Importe</th></tr></thead><tbody>
+   ${j.tiradas.map(t => `<tr><td>${fdia(t.fecha)}</td><td>${esc(t.turno)}</td><td>${esc(t.cierre || '—')}</td><td>${esc((t.empleados || []).join(', '))}</td><td class="r">${t.cantidad}</td>
+     <td class="mu">${esc(t.desde)}${t.hasta !== t.desde ? ' a ' + esc(String(t.hasta).split('-').pop()) : ''}</td><td class="r">${pesos(t.importe)}</td></tr>`).join('') || '<tr><td colspan="7" class="mu">Sin tiradas</td></tr>'}
+   </tbody></table>
+   <h3><cpn-i n="impuestos" t></cpn-i>Gastos por concepto</h3>
+   <table><thead><tr><th>Concepto</th><th>Tipo</th><th>Rubro</th><th class="r">Veces</th><th class="r">Importe</th></tr></thead><tbody>
+   ${j.gastos.map(g => `<tr><td>${esc(g.concepto)}</td>
+     <td>${j.auditor && g.concepto_id ? `<select data-cg="${g.concepto_id}">${Object.entries(TIPO_GASTO).map(([v, t]) => `<option value="${v}" ${v === g.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+       : `<span class="pill ${g.tipo === 'sin_clasificar' ? 'wa' : 'mu'}">${TIPO_GASTO[g.tipo] || esc(g.tipo)}</span>`}</td>
+     <td>${j.auditor && g.concepto_id ? `<input data-cgr="${g.concepto_id}" value="${esc(g.rubro || '')}" maxlength="60" placeholder="ej. Playa">` : esc(g.rubro || '')}</td>
+     <td class="r">${g.cantidad}</td><td class="r">${pesos(g.importe)}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">Sin gastos</td></tr>'}
+   </tbody></table>
+   ${j.auditor ? '' : '<p class="mu" style="font-size:11.5px">El auditor clasifica cada concepto como fijo o variable.</p>'}
+   <h3><cpn-i n="movimientos" t></cpn-i>Detalle de remitos</h3>
+   <table><thead><tr><th>Día</th><th>Cierre</th><th>Remito</th><th>Cliente</th><th class="r">Importe</th><th>Cobrado</th></tr></thead><tbody>
+   ${j.remitos.map(r => `<tr><td>${fdia(r.fecha)}</td><td>${esc(r.cierre || '—')}</td><td>${esc(r.comprobante)}</td><td>${esc(r.cliente)}</td><td class="r">${pesos(r.importe)}</td>
+     <td>${r.cobrado_en ? fdia(r.cobrado_en) : '<span class="pill wa">pendiente</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="mu">Sin remitos en el período</td></tr>'}
+   </tbody></table>`;
+  const guardar = async id => {
+    const j2 = await api('/api/gasto/concepto', { id: +id, tipo: $('p-res').querySelector(`[data-cg="${id}"]`).value, rubro: $('p-res').querySelector(`[data-cgr="${id}"]`).value });
+    toast(j2.ok ? 'Concepto actualizado' : j2.error);
+  };
+  $('p-res').querySelectorAll('[data-cg]').forEach(el => el.onchange = () => guardar(el.dataset.cg));
+  $('p-res').querySelectorAll('[data-cgr]').forEach(el => el.onchange = () => guardar(el.dataset.cgr));
+}
 
 // ================= SEGUIMIENTO DE COBROS =================
 $('g-mes').onchange = cargarSeg;

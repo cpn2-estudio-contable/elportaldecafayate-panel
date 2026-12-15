@@ -101,4 +101,16 @@ Los archivos **no se guardan**: sólo su huella sha-256 (para no cargar dos vece
 - **Seguimiento de cobros** `GET /api/seguimiento/cobros?anio&mes`: vendido por medio en los cierres vs acreditado en bancos (global, por marca y por día).
 - **Asistente del operario** `POST /api/ia/operario {q, historial}` + `GET /api/operario/pendientes`: qué cierres (por turno) y extractos (días hábiles) faltan.
 - Parámetros nuevos en `parametros_carga`: `bancos_carga`, `plazos_acreditacion`, `tolerancia_caja`, `dias_control_carga`, `inicio_carga_ia`. Productos y sus alias del PDF: `productos_combustible`.
-- Cuando estén los PDF y Excel reales: ajustar `GUIA_CIERRE` / `GUIA_BANCO` en `api/ia-carga.js` y los alias de productos.
+- Cuando estén los Excel reales: ajustar `GUIA_BANCO` en `api/ia-carga.js`.
+
+### Cierre de turno de Z-System (`db/13_cierre_zsystem.sql`)
+Correr como `portal_owner` después de `12_carga_ia.sql` (se puede volver a correr). Adapta la lectura al PDF "Reimpresión de cierre de turno" de Z-System.
+- La IA transcribe el PDF por secciones; `normalizarCierre` (en `ia-carga.js`, código y no IA) arma lo que confirma el operario: fecha y turno salen de la hora
+  "Desde" (`inicio_turnos`), productos y clientes se reconocen por alias, y cada total del resumen se controla contra su detalle (y los surtidores contra los litros).
+- `cierres_turno` guarda el resumen de Z-System (`sistema = 'zsystem'`, `total_bruto`, `total_remitos`, `total_tiradas`, `total_tarjetas`, `total_a_rendir`, `resumen_pdf`...).
+  El **número de cierre** es único por centro de costo: una reimpresión no se carga dos veces. Los cierres anteriores quedan `generico`.
+- **Tiradas** (`cierre_tiradas`): cada entrega de efectivo del playero al encargado; se avisa si falta un número en la numeración. `deposito_id` queda para el recorrido hasta el banco.
+- **Remitos** (`cierre_remitos` + `clientes_remito`): uno por fila con su cliente (se crea solo; el nombre del PDF queda como alias). Ya no son un medio de cobro. `cobrado_en` queda para la cobranza.
+- **Gastos**: `cierre_gastos` suma `empleado` y `concepto_id` (`conceptos_gasto`: fijo / variable / sin clasificar, lo clasifica el auditor con `POST /api/gasto/concepto`).
+- **Totalizadores** de los surtidores en `cierre_totalizadores`. Detalle de tanques y mediciones del PDF se ignoran.
+- `GET /api/playa/seguimiento?desde&hasta`: remitos por cliente (y sin cobrar), tiradas por cierre con huecos en la numeración, gastos por concepto. Pestaña "Remitos, tiradas y gastos" en `carga-ia.html`.
