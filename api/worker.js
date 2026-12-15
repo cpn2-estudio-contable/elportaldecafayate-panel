@@ -2,6 +2,7 @@ import { WorkerMailer } from 'worker-mailer';
 import { analizar, asistente, dentroDelLimite, IAError, MAX_INSTRUCCION, MAX_TEXTO } from './ia.js';
 import { armarContexto } from './panel-contexto.js';
 import { leerCierrePDF, leerBancoExcel, limpiarFilas, asistenteOperario, MAX_PDF_BYTES } from './ia-carga.js';
+import { leerFormatoBanco } from './banco-formatos.js';
 // API · El Portal de Cafayate (CPN²)
 // Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), ANTHROPIC_API_KEY (IA, ver ia.js).
 // Toda la lógica de usuarios vive en Neon (funciones auth_*); acá sólo se valida, se llama y se responde.
@@ -321,7 +322,15 @@ export default {
             if (!banco) return resp(req, { ok: false, error: 'Elegí el banco' }, 400);
             const filas = limpiarFilas(b.filas);
             hash = await sha256(new TextEncoder().encode(banco.codigo + JSON.stringify(filas)));
-            leer = () => leerBancoExcel(env, filas, { banco: banco.codigo, banco_nombre: banco.nombre, nombre });
+            // Macro y Nación tienen formato fijo: se leen sin IA. Si el Excel es del otro banco, se avisa antes de leer nada.
+            const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+            const fijo = leerFormatoBanco(filas, hoy);
+            if (fijo && fijo.banco !== banco.codigo) {
+              const otro = (inicio.bancos || []).find(x => x.codigo === fijo.banco);
+              return resp(req, { ok: false, error: `Este Excel es de ${otro ? otro.nombre : fijo.banco}, no de ${banco.nombre}. Elegí ese banco arriba y volvé a subirlo.` }, 400);
+            }
+            leer = fijo ? async () => ({ lectura: fijo.lectura, uso: null })
+              : () => leerBancoExcel(env, filas, { banco: banco.codigo, banco_nombre: banco.nombre, nombre });
           }
           // ¿ya se cargó este mismo archivo? Entonces no se gasta IA
           const previa = await fn(env, 'SELECT ia_lectura_previa($1, $2::jsonb)', [tk, JSON.stringify({ tipo, hash })]);
@@ -339,6 +348,18 @@ export default {
                 tiradas: (lectura.tiradas || []).map(x => x.comprobante), remitos: (lectura.remitos || []).map(x => x.comprobante) })]);
               if (ctl && ctl.ok) { lectura.duplicado = !!ctl.duplicado; lectura.controles = ctl.avisos || []; }
             } catch (e) { console.error('cierre_control_previo', String(e && e.message || e).slice(0, 200)); }
+          }
+          // días del Excel que ya están cargados: se muestran, pero no se proponen para guardar
+          if (tipo === 'banco_excel' && valido) {
+            try {
+              const fs = lectura.dias.map(d => d.fecha).sort();
+              const ya = await fn(env, 'SELECT banco_listar($1, $2::jsonb)', [tk, JSON.stringify({ banco: b.banco, desde: fs[0], hasta: fs[fs.length - 1] })]);
+              const cargados = new Map(((ya && ya.dias) || []).map(d => [String(d.fecha).slice(0, 10), d.por]));
+              for (const d of lectura.dias) {
+                if (!Array.isArray(d.avisos)) { d.avisos = []; d.sugerido = true; }
+                if (cargados.has(d.fecha)) { d.ya_cargado = cargados.get(d.fecha) || true; d.sugerido = false; }
+              }
+            } catch (e) { console.error('banco_listar', String(e && e.message || e).slice(0, 200)); }
           }
           if (tipo === 'banco_excel' && valido && ['nacion', 'macro'].includes(lectura.banco_detectado) && lectura.banco_detectado !== b.banco)
             lectura.advertencias.unshift(`Elegiste ${b.banco === 'nacion' ? 'Banco Nación' : 'Banco Macro'} pero el archivo parece de ${lectura.banco_detectado === 'nacion' ? 'Banco Nación' : 'Banco Macro'}.`);

@@ -417,6 +417,15 @@ export function agrupar(filas, d, clase, dePatron, lista) {
     if (Math.abs(b.saldo + a.monto - a.saldo) < 0.02) desc++;
   }
   const cron = desc > asc ? [...movs].reverse() : movs;
+  const dias = resumirDias(cron);
+  if (!movs.length) adv.push('No se encontraron movimientos con fecha e importe.');
+  if (movs.some(m => m.saldo != null) && asc === 0 && desc === 0 && movs.length > 1) adv.push('No se pudo verificar el orden de los saldos: revisá saldo inicial y final.');
+  return { dias, filas: movs.length, advertencias: adv,
+    sin_clasificar: [...sinClas.values()].map(x => ({ ...x, importe: Math.round(x.importe * 100) / 100 })) };
+}
+
+// movimientos en orden cronológico [{fecha, monto, saldo (después del movimiento), grupo, sub}] -> totales por día y grupo, con control de saldo
+export function resumirDias(cron) {
   const porDia = new Map();
   for (const m of cron) {
     if (!porDia.has(m.fecha)) porDia.set(m.fecha, { fecha: m.fecha, primero: m, ultimo: m, grupos: new Map() });
@@ -427,7 +436,7 @@ export function agrupar(filas, d, clase, dePatron, lista) {
     g.cantidad++; dia.grupos.set(k, g);
   }
   const r2 = x => Math.round(x * 100) / 100;
-  const dias = [...porDia.values()].sort((a, b) => a.fecha.localeCompare(b.fecha)).map(dia => {
+  return [...porDia.values()].sort((a, b) => a.fecha.localeCompare(b.fecha)).map(dia => {
     const grupos = [...dia.grupos.values()].map(g => ({ ...g, creditos: r2(g.creditos), debitos: r2(g.debitos) }))
       .sort((a, b) => GRUPOS_BANCO.indexOf(a.grupo) - GRUPOS_BANCO.indexOf(b.grupo) || a.subgrupo.localeCompare(b.subgrupo));
     const cred = r2(grupos.reduce((t, g) => t + g.creditos, 0)), deb = r2(grupos.reduce((t, g) => t + g.debitos, 0));
@@ -436,10 +445,6 @@ export function agrupar(filas, d, clase, dePatron, lista) {
     return { fecha: dia.fecha, saldo_inicial: si, saldo_final: sf, creditos: cred, debitos: deb, grupos,
       control: si != null && sf != null ? r2(si + cred - deb - sf) : null };
   });
-  if (!movs.length) adv.push('No se encontraron movimientos con fecha e importe.');
-  if (movs.some(m => m.saldo != null) && asc === 0 && desc === 0 && movs.length > 1) adv.push('No se pudo verificar el orden de los saldos: revisá saldo inicial y final.');
-  return { dias, filas: movs.length, advertencias: adv,
-    sin_clasificar: [...sinClas.values()].map(x => ({ ...x, importe: r2(x.importe) })) };
 }
 
 // ======================================================================
@@ -454,9 +459,11 @@ const SYSTEM_OPERARIO =
   'y deja todo precargado: litros vendidos por producto (se descuentan solos del stock), cobros por medio (efectivo, tarjetas por marca, QR, ' +
   'transferencias, remitos), gastos pagados con la caja y el efectivo rendido. El operario revisa, corrige lo que haga falta y toca "Confirmar". ' +
   'Si hay diferencia de caja mayor a la tolerancia, queda "observado" para el auditor.\n' +
-  '2. **Bancos (Excel)**: todos los días hábiles, el extracto del día anterior de Banco Nación y de Banco Macro, descargado del home banking ' +
-  'en Excel (Movimientos de la cuenta, del día). Se elige el banco, se sube el Excel, la IA reconoce las columnas y agrupa los movimientos ' +
-  '(tarjetas, QR, transferencias, impuestos, comisiones, pagos a Refinor...). Se guardan sólo los totales por día y grupo, no el Excel. ' +
+  '2. **Bancos (Excel)**: todos los días hábiles, el día anterior completo de Banco Macro (cuenta principal: ahí entran tarjetas, transferencias y depósitos) ' +
+  'y de Banco Nación (cuenta secundaria). Se baja de cada home banking el Excel de "Últimos movimientos" tal cual (.xls). Se elige el banco y se sube: ' +
+  'la plataforma ya conoce el formato de cada banco, suma los movimientos repetitivos (impuesto a los débitos y créditos, SIRCREB, IIBB) y agrupa ' +
+  'depósitos, transferencias, tarjetas, préstamos y comisiones. Lo que no reconoce queda "A IDENTIFICAR" para asignarle el grupo. ' +
+  'Si el Excel trae varios días, se marcan los que se quieren guardar (el de hoy no, porque está incompleto). Se guardan sólo los totales por día y grupo, no el Excel. ' +
   'Hay que revisar que el control de saldo dé cero (saldo inicial + créditos − débitos = saldo final).\n' +
   '3. **Stock**: cuando llega un camión de Refinor se carga la compra con el número de remito y los litros por producto; ' +
   'cuando se mide el tanque (varilla/telemedición), la medición. Las ventas salen solas de los cierres.\n' +

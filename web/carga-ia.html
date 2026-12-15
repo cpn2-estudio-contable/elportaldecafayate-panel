@@ -86,6 +86,8 @@ tfoot td{font-weight:700;border-bottom:0}
 .bk cpn-i{width:32px;height:32px;padding:6px;border-radius:10px}
 .bk.on{border-color:var(--ac);background:#f1f0ff;box-shadow:0 0 0 1.5px #d9d3ff}.bk b{display:block}.bk small{color:var(--mu);font-size:11.5px}
 .dia{border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+.dia.off{opacity:.65}.dia>summary{cursor:pointer;list-style:none}.dia>summary::-webkit-details-marker{display:none}
+.bres{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}.bres div{border:1px solid var(--bd);border-radius:10px;padding:8px 10px}.bres small{display:block;color:var(--mu);font-size:11px}.bres b{font-size:14px}
 .dia h4{margin:0 0 8px;font-size:13.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .stock{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .st{border:1px solid var(--bd);border-radius:12px;padding:12px}
@@ -182,11 +184,8 @@ tfoot td{font-weight:700;border-bottom:0}
   <section class="view" id="v-banco">
    <div class="card">
     <h2><cpn-i n="banco" t></cpn-i>Datos bancarios (Excel)</h2>
-    <p class="sub">Todos los días hábiles, subí el Excel de movimientos del día de cada banco, tal como lo descargás del home banking. La IA reconoce las columnas y agrupa los movimientos; se guardan sólo los totales por día y por grupo (el Excel no se guarda).</p>
+    <p class="sub">Elegí el banco y subí el Excel de "Últimos movimientos" tal como lo descargás del home banking, con el día completo. La plataforma ya conoce el formato de cada banco: lee los movimientos, los agrupa (impuestos, transferencias, depósitos, tarjetas…) y te muestra los totales por día para que los revises. Se guardan sólo esos totales cuando confirmás (el Excel no se guarda).</p>
     <div class="bancos" id="b-bancos"></div>
-    <div class="row" style="margin-bottom:12px">
-     <div class="fld"><label for="b-cuenta">Cuenta (opcional)</label><input id="b-cuenta" placeholder="principal" maxlength="40"></div>
-    </div>
     <label class="drop" id="b-drop"><input type="file" id="b-file" accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
      <cpn-i n="registro" t></cpn-i><b>Arrastrá el Excel acá o tocá para elegirlo</b><small>.xls, .xlsx o .csv · el extracto de un día (o de pocos días)</small></label>
     <div class="prog" id="b-prog" hidden></div>
@@ -307,6 +306,10 @@ function prog(el, pasos, activo) { el.hidden = false;
 async function cargarInicio() {
   const j = await api('/api/cargaia/inicio');
   if (!j.ok) { document.querySelector('main').innerHTML = `<div class="card"><div class="msg err">${esc(j.error)}</div></div>`; return; }
+  // Banco Macro es la cuenta principal (ahí entran tarjetas, transferencias y depósitos); Nación, la secundaria
+  const ord = c => ({ macro: 0, nacion: 1 })[c] ?? 9;
+  j.bancos.sort((a, b) => ord(a.codigo) - ord(b.codigo));
+  ((j.pendientes || {}).dias || []).forEach(d => (d.bancos || []).sort((a, b) => ord(a.banco) - ord(b.banco)));
   INI = j;
   $('who').textContent = (j.usuario.nombre || '') + ' · carga con IA';
   $('uAv').textContent = (j.usuario.nombre || '··').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '··';
@@ -587,7 +590,7 @@ function pintarUltCierres(l) {
 let B = null, BO = null, BL = null;
 function pintarBancos() {
   $('b-bancos').innerHTML = INI.bancos.map(b => `<button class="bk ${b.codigo === banco ? 'on' : ''}" data-bk="${esc(b.codigo)}"><cpn-i n="banco" t></cpn-i><span><b>${esc(b.nombre)}</b>
-    <small>${INI.pendientes.faltan_bancos.filter(f => f.banco === b.codigo).length || 'Sin'} día(s) pendiente(s)</small></span></button>`).join('');
+    <small>${b.codigo === 'macro' ? 'Cuenta principal' : b.codigo === 'nacion' ? 'Cuenta secundaria' : 'Cuenta'} · ${INI.pendientes.faltan_bancos.filter(f => f.banco === b.codigo).length || 'sin'} día(s) pendiente(s)</small></span></button>`).join('');
   $('b-bancos').querySelectorAll('.bk').forEach(x => x.onclick = () => { banco = x.dataset.bk; pintarBancos(); });
 }
 dropzone($('b-drop'), $('b-file'), leerBanco);
@@ -598,7 +601,7 @@ async function leerBanco(f) {
   if (!banco) return $('b-res').innerHTML = `<div class="msg err">Elegí el banco.</div>`;
   if (!/\.(xlsx?|csv)$/i.test(f.name)) return $('b-res').innerHTML = `<div class="msg err">Subí el Excel (.xls, .xlsx o .csv) tal como lo bajaste del banco.</div>`;
   if (f.size > 10 * 1024 * 1024) return $('b-res').innerHTML = `<div class="msg err">El archivo supera 10 MB.</div>`;
-  const pasos = ['Abriendo el Excel en tu equipo', 'La IA reconoce las columnas y clasifica los movimientos', 'Sumando por día y por grupo'];
+  const pasos = ['Abriendo el Excel en tu equipo', 'Leyendo los movimientos con el formato del banco', 'Agrupando por día y por tipo'];
   prog($('b-prog'), pasos, 0);
   let filas;
   try {
@@ -619,18 +622,28 @@ async function leerBanco(f) {
   if (!j.valido) return $('b-res').innerHTML = `<div class="msg err"><b>Este archivo no parece un extracto bancario con movimientos.</b><br>${esc(L.motivo || '')}
     ${L.advertencias.length ? `<ul>${L.advertencias.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</div>`;
   BL = j.lectura_id; BO = JSON.parse(JSON.stringify(L)); B = JSON.parse(JSON.stringify(L)); B._nombre = f.name;
-  if (L.cuenta && !$('b-cuenta').value) $('b-cuenta').value = String(L.cuenta).slice(0, 40);
+  B.dias.forEach(d => { d.guardar = d.sugerido !== false; d.avisos = d.avisos || []; });
   pintarBanco();
 }
 function pintarBanco() {
   const grupos = INI.grupos_banco.map(g => `<option value="${g}">${esc(GRUPO[g] || g)}</option>`).join('');
   const nb = (INI.bancos.find(b => b.codigo === banco) || {}).nombre;
   $('b-res').innerHTML = `
-   <div class="msg inf i"><cpn-i n="registro"></cpn-i><div><b>${esc(B._nombre)}</b> · ${esc(nb)} · ${B.filas_leidas} movimientos en ${B.dias.length} día(s)</div></div>
+   <div class="msg inf i"><cpn-i n="registro"></cpn-i><div><b>${esc(B._nombre)}</b> · ${esc(nb)}${B.cuenta ? ` · cuenta ${esc(B.cuenta)}` : ''} · ${B.filas_leidas} movimientos en ${B.dias.length} día(s)${B.leido_sin_ia ? '' : ' · <span class="mu">formato no habitual: lo leyó la IA</span>'}</div></div>
+   <div class="bres">
+    <div><small>Período</small><b>${B.dias.length ? `${fdia(B.dias[0].fecha)} al ${fdia(B.dias[B.dias.length - 1].fecha)}` : '—'}</b></div>
+    <div><small>Entradas</small><b>${pesos(B.dias.reduce((t, d) => t + d.creditos, 0))}</b></div>
+    <div><small>Salidas</small><b>${pesos(B.dias.reduce((t, d) => t + d.debitos, 0))}</b></div>
+    <div><small>Saldo al cierre</small><b>${B.dias.length ? pesos(B.dias[B.dias.length - 1].saldo_final) : '—'}</b></div>
+   </div>
    ${B.advertencias.length ? `<div class="msg wa"><b>Revisá:</b><ul>${B.advertencias.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
-   ${B.sin_clasificar.length ? `<div class="msg wa"><b>Movimientos que la IA no pudo clasificar</b> (quedaron en "otros"; cambiá el grupo abajo si sabés qué son):<ul>
+   ${B.sin_clasificar.length ? `<div class="msg wa"><b>Movimientos a identificar</b> (quedaron como "A IDENTIFICAR"; cambiá el grupo abajo si sabés qué son):<ul>
      ${B.sin_clasificar.map(s => `<li>${esc(s.texto)} · ${s.cantidad} mov. · ${pesos(s.importe)}</li>`).join('')}</ul></div>` : ''}
-   ${B.dias.map((d, di) => `<div class="dia"><h4>${fdia(d.fecha)} <span class="mu" style="font-weight:400">${esc(d.fecha)}</span> <span id="ctl-${di}"></span></h4>
+   <p class="mu" style="font-size:12px;margin:10px 0 4px">Marcá los días que querés guardar. Ya vienen marcados los días completos que todavía no están cargados.</p>
+   ${B.dias.map((d, di) => `<details class="dia ${d.guardar ? '' : 'off'}" ${d.guardar ? 'open' : ''}><summary><h4><input type="checkbox" data-sel="${di}" ${d.guardar ? 'checked' : ''} title="Guardar este día"> ${fdia(d.fecha)} <span class="mu" style="font-weight:400">${esc(d.fecha)}</span>
+       <span class="mu" style="font-weight:400">· entró ${pesos(d.creditos)} · salió ${pesos(d.debitos)}</span> <span id="ctl-${di}"></span>
+       ${d.ya_cargado ? `<span class="pill wa">ya está cargado${typeof d.ya_cargado === 'string' ? ` (${esc(d.ya_cargado)})` : ''}</span>` : ''}</h4></summary>
+     ${d.avisos.map(a => `<div class="msg wa" style="margin:4px 0 8px">${esc(a)}</div>`).join('')}
      <div class="row" style="margin-bottom:8px">
       <div class="fld"><label>Saldo inicial</label><input class="num" data-b="${di}.saldo_inicial" value="${d.saldo_inicial == null ? '' : String(d.saldo_inicial).replace('.', ',')}"></div>
       <div class="fld"><label>Saldo final</label><input class="num" data-b="${di}.saldo_final" value="${d.saldo_final == null ? '' : String(d.saldo_final).replace('.', ',')}"></div>
@@ -642,9 +655,9 @@ function pintarBanco() {
        <td style="width:150px"><input class="num" data-g="${di}.${gi}.creditos" value="${String(g.creditos).replace('.', ',')}"></td>
        <td style="width:150px"><input class="num" data-g="${di}.${gi}.debitos" value="${String(g.debitos).replace('.', ',')}"></td>
        <td><button class="x" data-gdel="${di}.${gi}">✕</button></td></tr>`).join('')}
-     </tbody><tfoot><tr><td><button class="btn sec sm" data-gadd="${di}">+ Agregar grupo</button></td><td></td><td></td><td class="r" id="tc-${di}"></td><td class="r" id="td-${di}"></td><td></td></tr></tfoot></table></div>`).join('')}
-   <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" id="b-reemp"> Si algún día ya estaba cargado, reemplazarlo</label>
-   <div class="row" style="justify-content:flex-end"><button class="btn dn" id="b-desc">Descartar</button><button class="btn" id="b-conf">Confirmar totales</button></div><div id="b-msg"></div>`;
+     </tbody><tfoot><tr><td><button class="btn sec sm" data-gadd="${di}">+ Agregar grupo</button></td><td></td><td></td><td class="r" id="tc-${di}"></td><td class="r" id="td-${di}"></td><td></td></tr></tfoot></table></details>`).join('')}
+   <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" id="b-reemp"> Si marqué un día que ya estaba cargado, reemplazarlo</label>
+   <div class="row" style="justify-content:flex-end"><button class="btn dn" id="b-desc">Descartar</button><button class="btn" id="b-conf">Confirmar días marcados</button></div><div id="b-msg"></div>`;
   const R = $('b-res');
   R.querySelectorAll('[data-g]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
     const [di, gi, k] = el.dataset.g.split('.'); const g = B.dias[di].grupos[gi];
@@ -653,35 +666,40 @@ function pintarBanco() {
   R.querySelectorAll('[data-b]').forEach(el => el.addEventListener('input', () => { const [di, k] = el.dataset.b.split('.'); B.dias[di][k] = num(el.value); el.classList.add('chg'); controlesBanco(); }));
   R.querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => { const [di, gi] = b.dataset.gdel.split('.'); B.dias[di].grupos.splice(gi, 1); pintarBanco(); });
   R.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => { B.dias[b.dataset.gadd].grupos.push({ grupo: 'otros_debitos', subgrupo: '', creditos: 0, debitos: 0, cantidad: 0 }); pintarBanco(); });
+  R.querySelectorAll('[data-sel]').forEach(c => { c.onclick = e => e.stopPropagation();
+    c.onchange = () => { const d = B.dias[c.dataset.sel]; d.guardar = c.checked; c.closest('.dia').classList.toggle('off', !c.checked); if (c.checked) c.closest('.dia').open = true; botonBanco(); }; });
   $('b-desc').onclick = () => { B = null; $('b-res').innerHTML = ''; };
   $('b-conf').onclick = confirmarBanco;
-  controlesBanco();
+  controlesBanco(); botonBanco();
 }
+function botonBanco() { const n = B.dias.filter(d => d.guardar).length; $('b-conf').disabled = !n; $('b-conf').textContent = n ? `Confirmar ${n} día(s) marcado(s)` : 'Marcá al menos un día'; }
 function controlesBanco() {
   B.dias.forEach((d, di) => {
     const c = d.grupos.reduce((t, g) => t + (+g.creditos || 0), 0), db = d.grupos.reduce((t, g) => t + (+g.debitos || 0), 0);
     $('tc-' + di).textContent = pesos(c); $('td-' + di).textContent = pesos(db);
     const dif = d.saldo_inicial != null && d.saldo_final != null ? Math.round((d.saldo_inicial + c - db - d.saldo_final) * 100) / 100 : null;
-    const ya = INI.pendientes.dias.find(x => x.fecha === d.fecha)?.bancos.find(x => x.banco === banco)?.cargado;
-    $('ctl-' + di).innerHTML = (dif == null ? '<span class="pill wa">sin saldos para controlar</span>' : Math.abs(dif) < 0.01 ? '<span class="pill ok"><cpn-i n="ok"></cpn-i> el saldo cierra</span>'
-      : `<span class="pill dn"><cpn-i n="alerta"></cpn-i> el saldo no cierra por ${pesos(dif)}</span>`) + (ya ? ' <span class="pill wa">ya estaba cargado</span>' : '');
+    $('ctl-' + di).innerHTML = dif == null ? '<span class="pill wa">sin saldos para controlar</span>' : Math.abs(dif) < 0.01 ? '<span class="pill ok"><cpn-i n="ok"></cpn-i> el saldo cierra</span>'
+      : `<span class="pill dn"><cpn-i n="alerta"></cpn-i> el saldo no cierra por ${pesos(dif)}</span>`;
   });
 }
 async function confirmarBanco() {
+  const sel = B.dias.filter(d => d.guardar);
+  if (!sel.length) return;
+  if (sel.some(d => d.ya_cargado) && !$('b-reemp').checked) return $('b-msg').innerHTML = `<div class="msg err">Marcaste un día que ya está cargado. Desmarcalo o tildá "reemplazarlo".</div>`;
   const btn = $('b-conf'); btn.disabled = true; btn.textContent = 'Guardando…';
-  const ed = JSON.stringify(B.dias) !== JSON.stringify(BO.dias);
-  const j = await api('/api/banco/confirmar', { lectura_id: BL, banco, cuenta: $('b-cuenta').value.trim(), reemplazar: $('b-reemp').checked,
-    dias: B.dias.map(d => ({ fecha: d.fecha, saldo_inicial: d.saldo_inicial, saldo_final: d.saldo_final, grupos: d.grupos })),
-    cambios: ed ? [{ campo: 'dias', nota: 'el operario corrigió grupos o saldos' }] : [] });
-  btn.disabled = false; btn.textContent = 'Confirmar totales';
+  const limpio = d => ({ fecha: d.fecha, saldo_inicial: d.saldo_inicial, saldo_final: d.saldo_final, grupos: d.grupos });
+  const ed = JSON.stringify(B.dias.map(limpio)) !== JSON.stringify(BO.dias.map(limpio));
+  const j = await api('/api/banco/confirmar', { lectura_id: BL, banco, reemplazar: $('b-reemp').checked,
+    dias: sel.map(limpio), cambios: ed ? [{ campo: 'dias', nota: 'el operario corrigió grupos o saldos' }] : [] });
+  botonBanco();
   if (!j.ok) return $('b-msg').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
   $('b-res').innerHTML = `<div class="msg ok i"><cpn-i n="ok"></cpn-i><div>Se guardaron los totales de ${j.dias} día(s).</div></div>`; B = null; objetivo = null; cargarInicio();
 }
 function pintarUltBancos(l) {
   const nb = c => (INI.bancos.find(b => b.codigo === c) || {}).nombre || c;
   $('b-ult').innerHTML = !l.length ? '<p class="mu">Todavía no hay extractos cargados.</p>' :
-    `<table><thead><tr><th>Fecha</th><th>Banco</th><th>Cuenta</th><th class="r">Créditos</th><th class="r">Débitos</th><th class="r">Saldo final</th><th class="r">Mov.</th></tr></thead><tbody>` +
-    l.map(d => `<tr><td>${fdia(d.fecha)}</td><td>${esc(nb(d.banco))}</td><td>${esc(d.cuenta)}</td><td class="r">${pesos(d.creditos)}</td><td class="r">${pesos(d.debitos)}</td><td class="r">${pesos(d.saldo_final)}</td><td class="r">${d.movimientos}</td></tr>`).join('') + '</tbody></table>';
+    `<table><thead><tr><th>Fecha</th><th>Banco</th><th class="r">Créditos</th><th class="r">Débitos</th><th class="r">Saldo final</th><th class="r">Mov.</th></tr></thead><tbody>` +
+    l.map(d => `<tr><td>${fdia(d.fecha)}</td><td>${esc(nb(d.banco))}</td><td class="r">${pesos(d.creditos)}</td><td class="r">${pesos(d.debitos)}</td><td class="r">${pesos(d.saldo_final)}</td><td class="r">${d.movimientos}</td></tr>`).join('') + '</tbody></table>';
 }
 
 // ================= STOCK =================
