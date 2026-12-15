@@ -122,3 +122,11 @@ Apenas la IA lee el PDF de un cierre, `POST /api/ia/cierre` llama a `cierre_cont
 que ya figuran en otro cierre, cierres que faltan en la numeración). La pantalla lo muestra arriba de todo; `cierre_confirmar`
 sigue bloqueando los duplicados al confirmar. Si la API de Claude rechaza el esquema JSON, `llamar` repite el pedido una vez
 sin `output_config.format` (el esquema va en el prompt) y deja el mensaje de error en Cloudflare Observability.
+
+### Playeros y cuenta corriente de clientes (db/15_playeros_cuentas.sql)
+
+- `playeros`: una ficha por playero; se crea sola la primera vez que aparece en una tirada (trigger sobre `cierre_tiradas`, que guarda `playero_id`).
+- `cliente_cobranzas`: lo que paga cada cliente con remito. Saldo = remitos de cierres no anulados − cobranzas no anuladas.
+- `GET /api/playa/cuentas?desde&hasta[&cliente_id]` (`playa_cuentas`): rendiciones por playero (por día y turno) y cuenta de cada cliente;
+  con `cliente_id`, sus movimientos: un renglón por turno con el total de sus remitos y uno por cobranza, con saldo acumulado.
+- `POST /api/cliente/cobranza` (`cliente_cobranza`): `{cliente_id, fecha, importe, medio, detalle}` o `{anular: id}`.

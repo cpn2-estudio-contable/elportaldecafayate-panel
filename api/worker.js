@@ -44,6 +44,8 @@ const RUTAS = {
   'GET /api/seguimiento/cobros': 'seguimiento_cobros', // ?anio&mes: vendido (cierres) vs acreditado (bancos)
   // cierre de Z-System (db/13_cierre_zsystem.sql): remitos por cliente, tiradas y gastos
   'GET /api/playa/seguimiento': 'playa_seguimiento', // ?desde&hasta: remitos por cliente, tiradas (y huecos en la numeración), gastos por concepto
+  'GET /api/playa/cuentas': 'playa_cuentas',           // ?desde&hasta[&cliente_id]: rendiciones por playero y cuenta corriente de clientes con remito
+  'POST /api/cliente/cobranza': 'cliente_cobranza',     // {cliente_id, fecha, importe, medio, detalle} o {anular: id}
   'POST /api/gasto/concepto': 'concepto_gasto_clasificar', // auditor: {id, tipo: fijo|variable|sin_clasificar, rubro}
 };
 const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar']);   // admiten hasta 80 KB

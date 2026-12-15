@@ -144,7 +144,7 @@ tfoot td{font-weight:700;border-bottom:0}
  <button class="nv tab on" data-tab="cierre"><cpn-i n="documento" t></cpn-i>Cierre de turno<span class="n" id="n-cierre" hidden></span></button>
  <button class="nv tab" data-tab="banco"><cpn-i n="banco" t></cpn-i>Bancos<span class="n" id="n-banco" hidden></span></button>
  <button class="nv tab" data-tab="stock"><cpn-i n="combustible" t></cpn-i>Stock</button>
- <button class="nv tab" data-tab="playa"><cpn-i n="registro" t></cpn-i>Remitos, tiradas y gastos</button>
+ <button class="nv tab" data-tab="playa"><cpn-i n="registro" t></cpn-i>Playeros, clientes y gastos</button>
  <button class="nv tab" data-tab="seg"><cpn-i n="tarjeta" t></cpn-i>Seguimiento de cobros</button>
  <div class="grp">Otras cargas</div>
  <a class="nv" href="carga.html"><cpn-i n="cargar" t></cpn-i><span>Carga manual<small>Movimientos · mis cargas</small></span></a>
@@ -225,8 +225,8 @@ tfoot td{font-weight:700;border-bottom:0}
   <!-- ================= REMITOS, TIRADAS Y GASTOS ================= -->
   <section class="view" id="v-playa">
    <div class="card">
-    <h2><cpn-i n="registro" t></cpn-i>Remitos, tiradas y gastos</h2>
-    <p class="sub">Sale de los cierres de turno de Z-System: qué debe cada cliente por remitos, cuánto efectivo entregaron los playeros en tiradas (y si falta algún número) y en qué se gastó la caja de cada turno.</p>
+    <h2><cpn-i n="registro" t></cpn-i>Playeros, clientes y gastos</h2>
+    <p class="sub">Sale de los cierres de turno de Z-System: cuánto rindió cada playero en tiradas, la cuenta corriente de cada cliente con remito (lo que se llevó por turno y lo que pagó) y en qué se gastó la caja de cada turno.</p>
     <div class="row" style="margin-bottom:10px"><div class="fld"><label>Desde</label><input type="date" id="p-desde"></div><div class="fld"><label>Hasta</label><input type="date" id="p-hasta"></div></div>
     <div id="p-res"></div>
    </div>
@@ -280,7 +280,7 @@ const fmt = (n, d = 2) => n == null || n === '' || isNaN(n) ? '—' : Number(n).
 const pesos = n => n == null || isNaN(n) ? '—' : (n < 0 ? '-' : '') + '$ ' + fmt(Math.abs(n));
 const lts = n => n == null || isNaN(n) ? '—' : fmt(n, 0) + ' L';
 const num = v => { if (v === '' || v == null) return null; if (typeof v === 'number') return v;
-  let t = String(v).trim().replace(/[$\s]/g, ''); if (/,\d{1,2}$/.test(t) || /\.\d{3},/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/,/g, '');
+  let t = String(v).trim().replace(/[$\s]/g, ''); if (/,\d{1,2}$/.test(t) || /\.\d{3},/.test(t) || /^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/,/g, '');
   const x = parseFloat(t); return isFinite(x) ? x : null; };
 const DIAS = ['', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const fdia = f => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); return `${DIAS[d.getDay() || 7]} ${d.getDate()}/${d.getMonth() + 1}`; };
@@ -316,7 +316,7 @@ async function cargarInicio() {
   $('s-fecha').value = $('s-fecha').value || j.hoy;
   if (!$('g-mes').value) $('g-mes').value = String(j.hoy).slice(0, 7);
 }
-const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', playa: 'Remitos, tiradas y gastos', seg: 'Seguimiento de cobros' };
+const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', playa: 'Playeros, clientes y gastos', seg: 'Seguimiento de cobros' };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => irA(t.dataset.tab));
 document.querySelector('[data-asis]').onclick = () => document.querySelector('.asis').scrollIntoView({ behavior: 'smooth', block: 'start' });
 function irA(tab) {
@@ -432,17 +432,23 @@ function pintarCierre() {
    <table><tbody>${C.otros_ingresos.map((c, i) => fila('otros_ingresos', i, `<td>${inputC(`otros_ingresos.${i}.concepto`, 'txt')}</td><td style="width:180px">${inputC(`otros_ingresos.${i}.importe`, 'num')}</td>`)).join('')}</tbody>
    <tfoot><tr><td><button class="btn sec sm" data-add="otros_ingresos">+ Agregar</button></td><td class="r" id="t-otros"></td><td></td></tr></tfoot></table>
 
-   <h3><cpn-i n="registro" t></cpn-i>Remitos <span class="mu" style="font-weight:400">(lo que se llevan los clientes con cuenta corriente: queda a cobrar a cada cliente)</span></h3>
+   <h3><cpn-i n="registro" t></cpn-i>Remitos <span class="mu" style="font-weight:400">(lo que se llevan los clientes con cuenta corriente: el total del turno va a la cuenta de cada cliente)</span></h3>
+   <div id="g-rem"></div>
+   <details><summary class="mu">Ver remito por remito (${C.remitos.length})</summary>
    <table><thead><tr><th>Remito</th><th>Cliente</th><th class="mu">En el PDF</th><th class="r">Importe</th><th></th></tr></thead><tbody>
     ${C.remitos.map((c, i) => fila('remitos', i, `<td style="width:170px">${inputC(`remitos.${i}.comprobante`, 'txt')}</td>
       <td>${inputC(`remitos.${i}.cliente`, 'txt', 'list="dl-clientes"')}</td><td class="mu">${esc(c.cliente_texto || '')}</td><td style="width:170px">${inputC(`remitos.${i}.importe`, 'num')}</td>`)).join('')}
    </tbody><tfoot><tr><td><button class="btn sec sm" data-add="remitos">+ Agregar remito</button></td><td></td><td></td><td class="r" id="t-rem"></td><td></td></tr></tfoot></table>
+   </details>
 
-   <h3><cpn-i n="pesos" t></cpn-i>Tiradas <span class="mu" style="font-weight:400">(efectivo que el playero le entregó al encargado durante el turno)</span></h3>
+   <h3><cpn-i n="pesos" t></cpn-i>Tiradas <span class="mu" style="font-weight:400">(efectivo que cada playero le rindió al encargado durante el turno)</span></h3>
+   <div id="g-tir"></div>
+   <details><summary class="mu">Ver tirada por tirada (${C.tiradas.length})</summary>
    <table><thead><tr><th>Comprobante</th><th>Entregó</th><th class="r">Importe</th><th></th></tr></thead><tbody>
     ${C.tiradas.map((c, i) => fila('tiradas', i, `<td style="width:170px">${inputC(`tiradas.${i}.comprobante`, 'txt')}</td><td>${inputC(`tiradas.${i}.empleado`, 'txt')}</td>
       <td style="width:170px">${inputC(`tiradas.${i}.importe`, 'num')}</td>`)).join('')}
    </tbody><tfoot><tr><td><button class="btn sec sm" data-add="tiradas">+ Agregar tirada</button></td><td></td><td class="r" id="t-tir"></td><td></td></tr></tfoot></table>
+   </details>
 
    <h3><cpn-i n="tarjeta" t></cpn-i>Tarjetas y otros cobros <span class="mu" style="font-weight:400">(se siguen hasta que entren al banco)</span></h3>
    <table><thead><tr><th>Medio</th><th>Marca / detalle</th><th>Cupón / lote</th><th class="r">Importe</th><th></th></tr></thead><tbody>
@@ -503,6 +509,16 @@ function controlesCierre() {
   $('t-lit').textContent = lts(k.lit); $('t-comb').textContent = pesos(k.comb); $('t-otros').textContent = pesos(k.otros);
   $('t-cob').textContent = pesos(k.cob); $('t-gas').textContent = pesos(k.gas); $('t-rem').textContent = pesos(k.rem); $('t-tir').textContent = pesos(k.tir);
   $('c-rendir').value = fmt(k.rendir);
+  // remitos por cliente y tiradas por playero: lo que queda en la cuenta de cada uno
+  const agrupar = (lista, clave, titulo, total) => {
+    const g = {}; (lista || []).forEach(x => { const n = String(x[clave] || '').trim().toUpperCase() || '(sin nombre)'; g[n] = g[n] || { n: 0, imp: 0 }; g[n].n++; g[n].imp += num(x.importe) || 0; });
+    const f = Object.entries(g).sort((a, b) => b[1].imp - a[1].imp);
+    return f.length ? `<table><thead><tr><th>${titulo}</th><th class="r">Cantidad</th><th class="r">Total del turno</th></tr></thead><tbody>${f.map(([n, v]) =>
+      `<tr><td><b>${esc(n)}</b></td><td class="r">${v.n}</td><td class="r"><b>${pesos(v.imp)}</b></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td></td><td class="r">${pesos(total)}</td></tr></tfoot></table>` : `<p class="mu">Sin ${titulo === 'Cliente' ? 'remitos' : 'tiradas'} en este turno.</p>`;
+  };
+  $('g-rem').innerHTML = agrupar(C.remitos, 'cliente', 'Cliente', k.rem);
+  $('g-tir').innerHTML = agrupar(C.tiradas, 'empleado', 'Playero', k.tir);
   const igual = (a, b) => Math.abs(a - b) <= 1;
   // cada sección contra el total que imprimió Z-System en el resumen
   const secc = [['Combustibles', k.comb, R.combustibles], ['Ventas de stock', k.otros, R.ventas_stock], ['Remitos', k.rem, R.remitos], ['Tiradas', k.tir, R.tiradas],
@@ -701,22 +717,34 @@ const TIPO_GASTO = { fijo: 'Fijo', variable: 'Variable', sin_clasificar: 'Sin cl
 async function cargarPlaya() {
   if (!$('p-desde').value) { $('p-desde').value = String(INI.hoy).slice(0, 8) + '01'; $('p-hasta').value = INI.hoy; }
   $('p-res').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
-  const j = await api('/api/playa/seguimiento' + qs({ desde: $('p-desde').value, hasta: $('p-hasta').value }));
+  const per = { desde: $('p-desde').value, hasta: $('p-hasta').value };
+  const [j, cu] = await Promise.all([api('/api/playa/seguimiento' + qs(per)), api('/api/playa/cuentas' + qs(per))]);
   if (!j.ok) return $('p-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
-  const T = j.totales, sinCobrar = j.clientes.reduce((t, c) => t + Number(c.sin_cobrar || 0), 0);
+  const cli = cu.ok ? cu.clientes : [], pla = cu.ok ? cu.playeros : [];
+  const T = j.totales, sinCobrar = cli.reduce((t, c) => t + Number(c.saldo || 0), 0);
   $('p-res').innerHTML = `
    <div class="ctrl">
     <div><small>Cierres del período</small><b>${T.cierres}</b></div><div><small>Total bruto</small><b>${pesos(T.bruto)}</b></div>
     <div><small>Tiradas (efectivo al encargado)</small><b>${pesos(T.tiradas)}</b></div><div><small>Tarjetas</small><b>${pesos(T.tarjetas)}</b></div>
-    <div><small>Remitos del período</small><b>${pesos(T.remitos)}</b></div><div class="${sinCobrar > 0 ? 'wa' : 'ok'}"><small>Remitos sin cobrar (total)</small><b>${pesos(sinCobrar)}</b></div>
+    <div><small>Remitos del período</small><b>${pesos(T.remitos)}</b></div><div class="${sinCobrar > 0 ? 'wa' : 'ok'}"><small>Saldo de clientes (a hoy)</small><b>${pesos(sinCobrar)}</b></div>
     <div><small>Gastos con la caja del turno</small><b>${pesos(T.gastos)}</b></div>
     <div class="${Math.abs(T.diferencia_caja) > (Number(INI.tolerancia_caja) || 500) ? 'dn' : 'ok'}"><small>Diferencia de caja acumulada</small><b>${pesos(T.diferencia_caja)}</b></div>
    </div>
-   <h3><cpn-i n="registro" t></cpn-i>Remitos por cliente</h3>
-   <table><thead><tr><th>Cliente</th><th class="r">Remitos del período</th><th class="r">Importe del período</th><th class="r">Sin cobrar</th><th>Desde</th></tr></thead><tbody>
-   ${j.clientes.map(c => `<tr><td>${esc(c.cliente)}</td><td class="r">${c.remitos}</td><td class="r">${pesos(c.importe)}</td><td class="r"><b>${pesos(c.sin_cobrar)}</b></td>
-     <td>${c.mas_viejo ? fdia(c.mas_viejo) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">Sin remitos</td></tr>'}
+   <h3><cpn-i n="pesos" t></cpn-i>Rendiciones por playero <span class="mu" style="font-weight:400">(tiradas entregadas al encargado en el período)</span></h3>
+   <table><thead><tr><th>Playero</th><th class="r">Turnos</th><th class="r">Tiradas</th><th class="r">Rendido</th><th></th></tr></thead><tbody>
+   ${pla.map((x, i) => `<tr><td><b>${esc(x.playero)}</b></td><td class="r">${x.turnos}</td><td class="r">${x.tiradas}</td><td class="r"><b>${pesos(x.importe)}</b></td>
+     <td><button class="btn sec sm" data-pl="${i}">Ver turnos</button></td></tr>
+     <tr hidden id="pl-${i}"><td colspan="5"><table><thead><tr><th>Día</th><th>Turno</th><th>Cierre</th><th class="r">Tiradas</th><th class="r">Rendido</th><th class="r">Faltante/sobrante del turno</th></tr></thead><tbody>
+       ${x.detalle.map(d => `<tr><td>${fdia(d.fecha)}</td><td>${esc(d.turno)}</td><td>${esc(d.cierre || '—')}</td><td class="r">${d.tiradas}</td><td class="r">${pesos(d.importe)}</td>
+         <td class="r ${Math.abs(Number(d.faltante || 0)) > (Number(INI.tolerancia_caja) || 500) ? 'dn' : ''}">${d.faltante == null ? '' : pesos(d.faltante)}</td></tr>`).join('')}
+     </tbody></table></td></tr>`).join('') || '<tr><td colspan="5" class="mu">Sin tiradas en el período</td></tr>'}
    </tbody></table>
+   <h3><cpn-i n="registro" t></cpn-i>Cuenta corriente de clientes <span class="mu" style="font-weight:400">(remitos por turno menos cobranzas)</span></h3>
+   <table><thead><tr><th>Cliente</th><th class="r">Turnos con remito</th><th class="r">Remitos del período</th><th class="r">Cobrado en el período</th><th class="r">Saldo a hoy</th><th></th></tr></thead><tbody>
+   ${cli.map(c => `<tr><td><b>${esc(c.cliente)}</b></td><td class="r">${c.turnos_periodo}</td><td class="r">${pesos(c.remitos_periodo)}</td><td class="r">${pesos(c.cobrado_periodo)}</td>
+     <td class="r"><b class="${Number(c.saldo) > 0 ? 'wa' : ''}">${pesos(c.saldo)}</b></td><td><button class="btn sec sm" data-cli="${c.cliente_id}">Cuenta</button></td></tr>`).join('') || '<tr><td colspan="6" class="mu">Todavía no hay clientes con remito</td></tr>'}
+   </tbody></table>
+   <div id="p-cuenta"></div>
    <h3><cpn-i n="pesos" t></cpn-i>Tiradas por cierre</h3>
    ${j.tiradas_huecos.length ? `<div class="msg wa"><b>Faltan números en la numeración de las tiradas</b> (puede faltar cargar un cierre):<ul>${j.tiradas_huecos.map(h =>
      `<li>${h.cantidad === 1 ? `La ${h.desde}` : `De la ${h.desde} a la ${h.hasta} (${h.cantidad})`}, entre el cierre ${esc(h.despues_de || '—')} y el ${esc(h.antes_de || '—')}</li>`).join('')}</ul></div>` : ''}
@@ -732,18 +760,43 @@ async function cargarPlaya() {
      <td>${j.auditor && g.concepto_id ? `<input data-cgr="${g.concepto_id}" value="${esc(g.rubro || '')}" maxlength="60" placeholder="ej. Playa">` : esc(g.rubro || '')}</td>
      <td class="r">${g.cantidad}</td><td class="r">${pesos(g.importe)}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">Sin gastos</td></tr>'}
    </tbody></table>
-   ${j.auditor ? '' : '<p class="mu" style="font-size:11.5px">El auditor clasifica cada concepto como fijo o variable.</p>'}
-   <h3><cpn-i n="movimientos" t></cpn-i>Detalle de remitos</h3>
-   <table><thead><tr><th>Día</th><th>Cierre</th><th>Remito</th><th>Cliente</th><th class="r">Importe</th><th>Cobrado</th></tr></thead><tbody>
-   ${j.remitos.map(r => `<tr><td>${fdia(r.fecha)}</td><td>${esc(r.cierre || '—')}</td><td>${esc(r.comprobante)}</td><td>${esc(r.cliente)}</td><td class="r">${pesos(r.importe)}</td>
-     <td>${r.cobrado_en ? fdia(r.cobrado_en) : '<span class="pill wa">pendiente</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="mu">Sin remitos en el período</td></tr>'}
-   </tbody></table>`;
+   ${j.auditor ? '' : '<p class="mu" style="font-size:11.5px">El auditor clasifica cada concepto como fijo o variable.</p>'}`;
   const guardar = async id => {
     const j2 = await api('/api/gasto/concepto', { id: +id, tipo: $('p-res').querySelector(`[data-cg="${id}"]`).value, rubro: $('p-res').querySelector(`[data-cgr="${id}"]`).value });
     toast(j2.ok ? 'Concepto actualizado' : j2.error);
   };
   $('p-res').querySelectorAll('[data-cg]').forEach(el => el.onchange = () => guardar(el.dataset.cg));
   $('p-res').querySelectorAll('[data-cgr]').forEach(el => el.onchange = () => guardar(el.dataset.cgr));
+  $('p-res').querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const f = $('pl-' + b.dataset.pl); f.hidden = !f.hidden; });
+  $('p-res').querySelectorAll('[data-cli]').forEach(b => b.onclick = () => verCuenta(+b.dataset.cli, cli.find(c => c.cliente_id === +b.dataset.cli)));
+}
+
+// cuenta de un cliente: un renglón por turno (total de sus remitos) y uno por cobranza; desde acá se carga lo que paga
+async function verCuenta(id, c) {
+  const box = $('p-cuenta'); box.innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  const j = await api('/api/playa/cuentas' + qs({ desde: $('p-desde').value, hasta: $('p-hasta').value, cliente_id: id }));
+  if (!j.ok) return box.innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  box.innerHTML = `<div class="card" style="margin:10px 0;background:var(--soft)">
+    <h3 style="margin-top:0">${esc(c ? c.cliente : 'Cliente')} · saldo <b>${pesos(j.movimientos.length ? j.movimientos[j.movimientos.length - 1].saldo : 0)}</b></h3>
+    <table><thead><tr><th>Fecha</th><th>Turno</th><th>Movimiento</th><th class="r">Remitos</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th><th></th></tr></thead><tbody>
+    ${j.movimientos.map(m => `<tr><td>${fdia(m.fecha)}</td><td>${esc(m.turno || '')}</td><td>${m.tipo === 'cobranza' ? 'Cobranza' : 'Remitos del turno'}<span class="mu"> ${esc(m.detalle || '')}</span></td>
+      <td class="r">${m.remitos ?? ''}</td><td class="r">${Number(m.debe) ? pesos(m.debe) : ''}</td><td class="r">${Number(m.haber) ? pesos(m.haber) : ''}</td><td class="r"><b>${pesos(m.saldo)}</b></td>
+      <td>${m.cobranza_id ? `<button class="x" data-anu="${m.cobranza_id}" title="Anular cobranza">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="mu">Sin movimientos</td></tr>'}
+    </tbody></table>
+    <div class="row" style="margin-top:10px">
+     <div class="fld"><label>Fecha de cobro</label><input type="date" id="cb-fecha" value="${INI.hoy}" max="${INI.hoy}"></div>
+     <div class="fld"><label>Importe</label><input id="cb-imp" inputmode="decimal" placeholder="0,00"></div>
+     <div class="fld"><label>Medio</label><select id="cb-medio"><option>Transferencia</option><option>Efectivo</option><option>Cheque</option><option>Otro</option></select></div>
+     <div class="fld" style="flex:1"><label>Detalle</label><input id="cb-det" maxlength="200" placeholder="ej. recibo 123"></div>
+     <div class="fld"><label>&nbsp;</label><button class="btn" id="cb-ok">Registrar cobranza</button></div>
+    </div></div>`;
+  $('cb-ok').onclick = async () => {
+    const r = await api('/api/cliente/cobranza', { cliente_id: id, fecha: $('cb-fecha').value, importe: num($('cb-imp').value), medio: $('cb-medio').value, detalle: $('cb-det').value });
+    toast(r.ok ? 'Cobranza registrada' : r.error); if (r.ok) { await cargarPlaya(); verCuenta(id, c); }
+  };
+  box.querySelectorAll('[data-anu]').forEach(b => b.onclick = async () => {
+    const r = await api('/api/cliente/cobranza', { anular: +b.dataset.anu }); toast(r.ok ? 'Cobranza anulada' : r.error); if (r.ok) { await cargarPlaya(); verCuenta(id, c); }
+  });
 }
 
 // ================= SEGUIMIENTO DE COBROS =================
