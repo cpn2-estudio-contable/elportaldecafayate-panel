@@ -114,3 +114,11 @@ Correr como `portal_owner` después de `12_carga_ia.sql` (se puede volver a corr
 - **Gastos**: `cierre_gastos` suma `empleado` y `concepto_id` (`conceptos_gasto`: fijo / variable / sin clasificar, lo clasifica el auditor con `POST /api/gasto/concepto`).
 - **Totalizadores** de los surtidores en `cierre_totalizadores`. Detalle de tanques y mediciones del PDF se ignoran.
 - `GET /api/playa/seguimiento?desde&hasta`: remitos por cliente (y sin cobrar), tiradas por cierre con huecos en la numeración, gastos por concepto. Pestaña "Remitos, tiradas y gastos" en `carga-ia.html`.
+
+### Control previo del cierre (db/14_cierre_control_previo.sql)
+
+Apenas la IA lee el PDF de un cierre, `POST /api/ia/cierre` llama a `cierre_control_previo` y agrega a la lectura
+`duplicado` (true si el N° de cierre o la fecha y turno ya están cargados) y `controles` (avisos: reimpresión, tiradas o remitos
+que ya figuran en otro cierre, cierres que faltan en la numeración). La pantalla lo muestra arriba de todo; `cierre_confirmar`
+sigue bloqueando los duplicados al confirmar. Si la API de Claude rechaza el esquema JSON, `llamar` repite el pedido una vez
+sin `output_config.format` (el esquema va en el prompt) y deja el mensaje de error en Cloudflare Observability.

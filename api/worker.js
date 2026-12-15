@@ -329,6 +329,15 @@ export default {
 
           const { lectura, uso } = await leer();
           const valido = tipo === 'cierre_pdf' ? !!lectura.es_cierre_turno : !!(lectura.es_extracto && lectura.dias.length);
+          // cierre leído: ¿ya está cargado (reimpresión, mismo turno), repite tiradas o remitos, o faltan cierres en la numeración?
+          if (tipo === 'cierre_pdf' && valido) {
+            try {
+              const ctl = await fn(env, 'SELECT cierre_control_previo($1, $2::jsonb)', [tk, JSON.stringify({
+                numero_cierre: lectura.numero_cierre, centro_costo: lectura.centro_costo, fecha: lectura.fecha, turno: lectura.turno,
+                tiradas: (lectura.tiradas || []).map(x => x.comprobante), remitos: (lectura.remitos || []).map(x => x.comprobante) })]);
+              if (ctl && ctl.ok) { lectura.duplicado = !!ctl.duplicado; lectura.controles = ctl.avisos || []; }
+            } catch (e) { console.error('cierre_control_previo', String(e && e.message || e).slice(0, 200)); }
+          }
           if (tipo === 'banco_excel' && valido && ['nacion', 'macro'].includes(lectura.banco_detectado) && lectura.banco_detectado !== b.banco)
             lectura.advertencias.unshift(`Elegiste ${b.banco === 'nacion' ? 'Banco Nación' : 'Banco Macro'} pero el archivo parece de ${lectura.banco_detectado === 'nacion' ? 'Banco Nación' : 'Banco Macro'}.`);
           const reg = await fn(env, 'SELECT ia_lectura_registrar($1, $2::jsonb)', [tk, JSON.stringify({ tipo, nombre, hash, valido,

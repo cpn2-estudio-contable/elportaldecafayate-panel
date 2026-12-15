@@ -410,6 +410,7 @@ function pintarCierre() {
    <datalist id="dl-clientes">${(INI.clientes_remito || []).map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist>
    <div class="msg inf i"><cpn-i n="documento"></cpn-i><div><b>${esc(C._nombre)}</b> · La IA lo reconoció como <b>${esc(C.tipo_documento || 'cierre de turno')}</b> · confianza <span class="pill ${conf}">${esc(C.confianza || '—')}</span>
      <br><small>Revisá los datos. Lo que cambies queda resaltado en amarillo y se registra.</small></div></div>
+   ${(C.controles || []).length ? `<div class="msg ${C.duplicado ? 'err' : 'wa'}"><b>${C.duplicado ? 'Este cierre ya está cargado' : 'Control de lo ya cargado'}:</b><ul>${C.controles.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
    ${C.advertencias.length ? `<div class="msg wa"><b>Revisá:</b><ul>${C.advertencias.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
    <div class="row">
     <div class="fld" style="width:110px"><label>N° de cierre</label>${inputC('numero_cierre', 'txt')}</div>
@@ -536,7 +537,7 @@ function controlesCierre() {
 function cambios(a, b, p = '') {    // rutas que difieren entre lo que leyó la IA y lo que se confirma
   if (Array.isArray(a) || Array.isArray(b)) { const n = Math.max((a || []).length, (b || []).length), r = [];
     for (let i = 0; i < n; i++) r.push(...cambios((a || [])[i], (b || [])[i], `${p}${i}.`)); return r; }
-  if (a && typeof a === 'object' || b && typeof b === 'object') return Object.keys({ ...a, ...b }).filter(k => !k.startsWith('_') && !['advertencias', 'motivo', 'confianza', 'tipo_documento', 'es_cierre_turno', 'turno_texto', 'producto_texto', 'cliente_texto', 'totalizadores', 'facturado'].includes(k))
+  if (a && typeof a === 'object' || b && typeof b === 'object') return Object.keys({ ...a, ...b }).filter(k => !k.startsWith('_') && !['advertencias', 'controles', 'duplicado', 'motivo', 'confianza', 'tipo_documento', 'es_cierre_turno', 'turno_texto', 'producto_texto', 'cliente_texto', 'totalizadores', 'facturado'].includes(k))
     .flatMap(k => cambios((a || {})[k], (b || {})[k], `${p}${k}.`));
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (a ?? '') === (b ?? '') ? [] : [{ campo: p.slice(0, -1), ia: a ?? null, final: b ?? null }];
 }
