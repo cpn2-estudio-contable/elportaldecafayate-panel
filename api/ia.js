@@ -127,7 +127,7 @@ function traducirError(e) {
   if (e instanceof Anthropic.BadRequestError && /credit|billing|spend/i.test(e.message || ''))
     return new IAError(429, 'Se alcanzó el tope de uso mensual de la IA. Avisá al estudio.');
   if (e instanceof Anthropic.BadRequestError)
-    return new IAError(400, 'No se pudo procesar el pedido. Revisá que el texto no sea demasiado largo.');
+    return new IAError(400, 'La IA no pudo procesar este pedido. Probá de nuevo; si sigue pasando, avisá al estudio.');
   return new IAError(502, 'El servicio de IA no responde en este momento. Probá de nuevo en un rato.');
 }
 
@@ -226,8 +226,19 @@ export async function llamar(env, { system, messages, maxTokens = CLAUDE_MAX_TOK
       await espera(ESPERA_BASE_MS * 2 ** intento);
     }
   }
-  // Log interno (sin la clave): tipo y status para diagnóstico en Cloudflare Observability
-  console.error('Claude API error', ultimo && ultimo.constructor && ultimo.constructor.name, ultimo && ultimo.status);
+  // Log interno (sin la clave): tipo, status y mensaje de la API para diagnóstico en Cloudflare Observability
+  console.error('Claude API error', ultimo && ultimo.constructor && ultimo.constructor.name, ultimo && ultimo.status,
+    String((ultimo && ultimo.error && ultimo.error.error && ultimo.error.error.message) || (ultimo && ultimo.message) || '').slice(0, 500));
+  // Si la API rechaza el esquema JSON (lecturas de PDF / Excel), se repite una vez sin esquema fijo:
+  // el esquema va en el system prompt y el JSON se valida con parsearJSON/normalizar del lado nuestro.
+  if (formato && ultimo instanceof Anthropic.BadRequestError && !/credit|billing|spend/i.test(ultimo.message || '')) {
+    console.error('Claude API: se reintenta sin output_config.format');
+    const sinEsquema = await llamar(env, { messages, maxTokens,
+      system: system + '\n\n# Formato de respuesta\nRespondé SOLO con un objeto JSON (sin texto antes ni después, sin ```) ' +
+        'que cumpla exactamente este JSON Schema; todos los campos son obligatorios:\n' + JSON.stringify(formato) });
+    const t = sinEsquema.respuesta, i = t.indexOf('{'), j = t.lastIndexOf('}');
+    return { ...sinEsquema, respuesta: i >= 0 && j > i ? t.slice(i, j + 1) : t };
+  }
   throw traducirError(ultimo);
 }
 
