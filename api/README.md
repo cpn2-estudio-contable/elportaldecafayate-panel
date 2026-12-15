@@ -168,3 +168,23 @@ Rutas:
 Migración de 2026 (enero a la fecha): se hizo una sola vez con un script local que lee las dos planillas y genera el SQL de datos. Ni el
 script ni el SQL se suben al repositorio (tienen nombres de clientes, personas e importes). El control final: el saldo de la Caja Playa en
 el sistema al 15/12/2026 es igual al de la planilla.
+
+## Banco: extracto detallado y conciliación (`db/17_banco_conciliacion.sql`)
+
+- `banco_movimientos`: cada línea del extracto (fecha, referencia, causal, concepto, importe, saldo), clasificada por `banco_clasificar` en QR, tarjetas, depósitos en efectivo, transferencias recibidas, cuenta propia y débitos (comisiones, IVA, Ley 25413, retenciones, sueldos, etc.). Re-subir el mismo archivo no duplica: la clave única es fecha + referencia + causal + importe + saldo. `banco_dias` / `banco_grupos` se reconstruyen desde el detalle.
+- `banco_conciliacion`: el vínculo entre la línea del banco y lo anotado en la plataforma (depósito de caja, movimiento o cobranza), en modo `auto`, `manual` o `creado`.
+- `banco_conciliar` cruza, dentro de `dias_conciliacion` días:
+  1. uno a uno por importe, priorizando el CUIT;
+  2. los depósitos en efectivo del día contra los depósitos de caja;
+  3. varias transferencias de un mismo día contra un solo registro;
+  4. comisiones, IVA, impuesto al débito y retenciones, que se convierten en un gasto del día;
+  5. las transferencias de clientes con CUIT conocido, que generan la cobranza;
+  6. QR y tarjetas, que quedan como ventas, neto de `comision_qr`.
+
+  Lo que no cruza queda "por revisar" (del banco) o "sin respaldo en el banco" (de la plataforma), con aviso a quien lo cargó.
+- La subida del Excel de Banco Macro se hace desde la pestaña Bancos de `carga-ia.html`. Pueden hacerlo los dos perfiles.
+- Rutas:
+  - `POST /api/banco/movimientos`, por lotes, con `conciliar {desde, hasta}` en el último;
+  - `GET /api/banco/conciliacion?desde&hasta`;
+  - `POST /api/banco/conciliacion`, con las acciones `cliente`, `revisado`, `pendiente`, `vincular`, `desvincular`, `avisar` y `conciliar`.
+- Precios: si un cierre de turno trae un precio distinto al vigente, el trigger `precio_desde_cierre` lo registra en `precios_combustible` y avisa.

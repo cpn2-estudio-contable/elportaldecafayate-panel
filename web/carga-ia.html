@@ -196,12 +196,18 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
   <section class="view" id="v-banco">
    <div class="card">
     <h2><cpn-i n="banco" t></cpn-i>Datos bancarios (Excel)</h2>
-    <p class="sub">Elegí el banco y subí el Excel de "Últimos movimientos" tal como lo descargás del home banking, con el día completo. La plataforma ya conoce el formato de cada banco: lee los movimientos, los agrupa (impuestos, transferencias, depósitos, tarjetas…) y te muestra los totales por día para que los revises. Se guardan sólo esos totales cuando confirmás (el Excel no se guarda).</p>
+    <p class="sub">Elegí el banco y subí el Excel de "Últimos movimientos" tal como lo descargás del home banking, con el día completo. La plataforma ya conoce el formato de cada banco: lee los movimientos, los agrupa (impuestos, transferencias, depósitos, tarjetas…) y te muestra los totales por día para que los revises. Con Banco Macro se guarda cada movimiento y se concilia solo contra la caja, los depósitos, las cobranzas y los cierres (el Excel no se guarda).</p>
     <div class="bancos" id="b-bancos"></div>
     <label class="drop" id="b-drop"><input type="file" id="b-file" accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
      <cpn-i n="registro" t></cpn-i><b>Arrastrá el Excel acá o tocá para elegirlo</b><small>.xls, .xlsx o .csv · el extracto de un día (o de pocos días)</small></label>
     <div class="prog" id="b-prog" hidden></div>
     <div id="b-res"></div>
+   </div>
+   <div class="card" id="bc-card">
+    <h3 style="margin-top:0"><cpn-i n="registro" t></cpn-i>Conciliación con el banco</h3>
+    <p class="sub">Cada movimiento del banco tiene que tener su registro en la plataforma, y cada depósito, pago o cobranza anotado tiene que aparecer en el banco. Lo que se empareja solo queda tildado; lo que no, aparece acá para resolverlo.</p>
+    <div class="row" style="margin-bottom:10px"><div class="fld"><label>Mes</label><input type="month" id="bc-mes"></div><button class="btn sec" id="bc-re">Volver a conciliar</button></div>
+    <div id="bc-res"></div>
    </div>
    <div class="card">
     <h3 style="margin-top:0"><cpn-i n="registro" t></cpn-i>Últimos días cargados</h3>
@@ -484,7 +490,7 @@ function irA(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg(); if (tab === 'playa') cargarPlaya();
   if (tab === 'caja') cargarCaja(); if (tab === 'depositos') cargarDepositos(); if (tab === 'prestamos') cargarPrestamos();
-  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos();
+  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos(); if (tab === 'banco') cargarConc();
 }
 $('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.replace('./'); };
 
@@ -772,6 +778,9 @@ async function leerBanco(f) {
     while (filas.length && filas[filas.length - 1].every(c => c == null || c === '')) filas.pop();
   } catch (e) { $('b-prog').hidden = true; return $('b-res').innerHTML = `<div class="msg err">No pudimos abrir el archivo: ${esc(e.message)}</div>`; }
   if (!filas.length) { $('b-prog').hidden = true; return $('b-res').innerHTML = `<div class="msg err">El Excel está vacío.</div>`; }
+  // Banco Macro ("Últimos Movimientos"): se lee sin IA, renglón por renglón
+  const mac = leerMacro(filas);
+  if (mac) { $('b-prog').hidden = true; $('b-file').value = ''; if (banco !== 'macro') { banco = 'macro'; pintarBancos(); } return mostrarMacro(mac, f.name); }
   prog($('b-prog'), pasos, 1); const t = setTimeout(() => prog($('b-prog'), pasos, 2), 5000);
   let j; try { j = await api('/api/ia/banco', { banco, nombre: f.name, filas }); } catch { j = { ok: false, error: 'No pudimos conectarnos. Probá de nuevo.' }; }
   clearTimeout(t); $('b-prog').hidden = true; $('b-file').value = '';
@@ -853,6 +862,141 @@ async function confirmarBanco() {
   if (!j.ok) return $('b-msg').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
   $('b-res').innerHTML = `<div class="msg ok i"><cpn-i n="ok"></cpn-i><div>Se guardaron los totales de ${j.dias} día(s).</div></div>`; B = null; objetivo = null; cargarInicio();
 }
+// ---------- Banco Macro: lectura directa y conciliación ----------
+function leerMacro(filas) {
+  const h = filas.findIndex(r => r.includes('Causal') && r.includes('Concepto') && r.includes('Importe'));
+  if (h < 0) return null;
+  const H = filas[h], ix = n => H.findIndex(c => typeof c === 'string' && c.toLowerCase().startsWith(n));
+  const cF = ix('fecha'), cR = ix('nro'), cC = ix('causal'), cK = ix('concepto'), cI = ix('importe'), cS = ix('saldo');
+  if (cF < 0 || cK < 0 || cI < 0) return null;
+  let cuenta = null, emp = null;
+  for (const r of filas) {
+    const k = r.indexOf('Número'); if (k >= 0 && !cuenta) cuenta = r.slice(k + 1).find(c => c != null && c !== '');
+    for (const c of r) { const m = typeof c === 'string' && c.match(/Empresa:\s*(\d{11})/); if (m) emp = m[1]; }
+  }
+  const fecha = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : typeof v === 'string' && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v) ? v.split('/').reverse().map(x => x.padStart(2, '0')).join('-') : null;
+  const movs = [];
+  for (const r of filas.slice(h + 1)) {
+    const f = fecha(r[cF]), imp = num(r[cI]);
+    if (!f || imp == null || !r[cK]) continue;
+    movs.push([f, cR >= 0 ? String(r[cR] ?? '') : '', cC >= 0 ? String(r[cC] ?? '') : '', String(r[cK]).trim(), imp, cS >= 0 ? num(r[cS]) : null]);
+  }
+  if (!movs.length) return null;
+  const desc = movs[0][0] >= movs[movs.length - 1][0];      // Macro lista del más nuevo al más viejo
+  movs.forEach((m, i) => m.push(desc ? movs.length - i : i + 1));
+  return { cuenta: cuenta ? String(cuenta) : null, emp, movs };
+}
+let MAC = null;
+function mostrarMacro(m, nombre) {
+  MAC = { ...m, nombre };
+  const dias = {};
+  for (const x of m.movs) { const d = dias[x[0]] = dias[x[0]] || { n: 0, cr: 0, db: 0, saldo: null, o: -1 };
+    d.n++; if (x[4] > 0) d.cr += x[4]; else d.db += x[4]; if (x[6] > d.o) { d.o = x[6]; d.saldo = x[5]; } }
+  const fs = Object.keys(dias).sort(), ord = m.movs.slice().sort((a, b) => a[6] - b[6]);
+  let saltos = 0; for (let i = 1; i < ord.length; i++) if (ord[i][5] != null && ord[i - 1][5] != null && Math.abs(ord[i - 1][5] + ord[i][4] - ord[i][5]) > 0.01) saltos++;
+  const cr = m.movs.reduce((a, x) => a + Math.max(x[4], 0), 0), db = m.movs.reduce((a, x) => a + Math.min(x[4], 0), 0);
+  const ini = ord[0][5] != null ? ord[0][5] - ord[0][4] : null, fin = ord[ord.length - 1][5];
+  $('b-res').innerHTML = `<div class="msg inf"><b>Banco Macro${m.cuenta ? ' · cuenta ' + esc(m.cuenta) : ''}</b>: ${m.movs.length} movimientos del ${fdia(fs[0])} al ${fdia(fs[fs.length - 1])}.
+      Se guarda cada movimiento y después se concilia solo.</div>
+    <div class="ctrl"><div><small>Saldo inicial</small><b>${pesos(ini)}</b></div><div><small>Créditos</small><b>${pesos(cr)}</b></div>
+      <div><small>Débitos</small><b>${pesos(db)}</b></div><div class="${saltos ? 'dn' : 'ok'}"><small>Saldo final ${saltos ? '· ' + saltos + ' salto(s) de saldo' : '· encadena bien'}</small><b>${pesos(fin)}</b></div></div>
+    ${Math.abs(db) < cr * 0.01 ? `<div class="msg wa">El archivo casi no trae débitos. Si lo bajaste con filtro de "créditos", bajalo completo: sin los pagos el saldo no cierra y los pagos anotados quedan sin respaldo.</div>` : ''}
+    <div class="list"><table><thead><tr><th>Día</th><th class="r">Mov.</th><th class="r">Créditos</th><th class="r">Débitos</th><th class="r">Saldo final</th></tr></thead><tbody>` +
+    fs.map(f => `<tr><td>${fdia(f)}</td><td class="r">${dias[f].n}</td><td class="r">${pesos(dias[f].cr)}</td><td class="r">${pesos(dias[f].db)}</td><td class="r">${pesos(dias[f].saldo)}</td></tr>`).join('') +
+    `</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" id="mac-ok">Guardar y conciliar</button><button class="btn sec" id="mac-no">Cancelar</button></div><div id="mac-msg"></div>`;
+  $('mac-no').onclick = () => { MAC = null; $('b-res').innerHTML = ''; };
+  $('mac-ok').onclick = confirmarMacro;
+}
+async function confirmarMacro() {
+  const fs = MAC.movs.map(x => x[0]).sort(), desde = fs[0], hasta = fs[fs.length - 1];
+  const partes = []; for (let i = 0; i < MAC.movs.length; i += 600) partes.push(MAC.movs.slice(i, i + 600));
+  $('mac-ok').disabled = true; let nuevos = 0, rep = 0, j;
+  for (let k = 0; k < partes.length; k++) {
+    $('mac-msg').innerHTML = `<p class="mu"><span class="spin"></span> Guardando parte ${k + 1} de ${partes.length}${k === partes.length - 1 ? ' y conciliando' : ''}…</p>`;
+    j = await api('/api/banco/movimientos', { banco: 'macro', cuenta: MAC.cuenta, archivo: MAC.nombre, empresa_cuit: MAC.emp, movs: partes[k],
+      ...(k === partes.length - 1 ? { conciliar: { desde, hasta } } : {}) });
+    if (!j.ok) { $('mac-ok').disabled = false; return $('mac-msg').innerHTML = `<div class="msg err">${esc(j.error)}</div>`; }
+    nuevos += j.nuevos; rep += j.repetidos;
+  }
+  const c = j.conciliacion || {}, solos = (c.uno_a_uno || 0) + (c.depositos_partidos || 0) + (c.gastos_generados || 0) + (c.cobranzas_generadas || 0);
+  $('b-res').innerHTML = `<div class="msg ok i"><cpn-i n="ok"></cpn-i><div><b>Extracto guardado:</b> ${nuevos} movimientos nuevos${rep ? ` (${rep} ya estaban)` : ''}.<br>
+    Se emparejaron solos ${solos} · ${c.ventas || 0} cobros con QR y tarjeta van al control de ventas · ${c.por_revisar || 0} por revisar · ${c.sin_banco || 0} registros sin respaldo en el banco.</div></div>`;
+  MAC = null; $('bc-mes').value = hasta.slice(0, 7); cargarInicio(); cargarConc();
+}
+const NOM_GRUPO = { deposito: 'Depósitos y pagos anotados', movimiento: 'Movimientos de administración', cobranza: 'Cobranzas' };
+$('bc-mes').onchange = () => cargarConc();
+$('bc-re').onclick = async () => {
+  const [a, m] = ($('bc-mes').value || '').split('-').map(Number); if (!a) return;
+  const desde = `${a}-${String(m).padStart(2, '0')}-01`, hasta = iso(new Date(a, m, 0));
+  $('bc-re').disabled = true; const r = await api('/api/banco/conciliacion', { conciliar: { desde, hasta } }); $('bc-re').disabled = false;
+  toast(r.ok ? 'Conciliación actualizada' : r.error); cargarConc();
+};
+async function cargarConc() {
+  let per = {};
+  if ($('bc-mes').value) { const [a, m] = $('bc-mes').value.split('-').map(Number); per = { desde: `${a}-${String(m).padStart(2, '0')}-01`, hasta: iso(new Date(a, m, 0)) }; }
+  $('bc-res').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  const j = await api('/api/banco/conciliacion' + qs(per));
+  if (!j.ok) return $('bc-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  if (j.vacio) return $('bc-res').innerHTML = '<p class="mu">Todavía no hay extractos con detalle. Subí el Excel de Banco Macro arriba.</p>';
+  if (!$('bc-mes').value) $('bc-mes').value = String(j.desde).slice(0, 7);
+  const t = j.totales, gr = Object.fromEntries(j.grupos.map(g => [g.grupo, g]));
+  const ventas = j.ventas || [], sum = k => ventas.reduce((a, v) => a + (+v[k] || 0), 0);
+  const sinDeb = j.sin_banco.filter(r => r.importe < 0).length && Math.abs(t.debitos) < t.creditos * 0.01;
+  let h = `<div class="ctrl">
+     <div><small>Saldo ${j.cubre_desde ? fdia(j.cubre_desde) : ''} → ${j.cubre_hasta ? fdia(j.cubre_hasta) : ''}</small><b>${pesos(t.saldo_inicial)} → ${pesos(t.saldo_final)}</b></div>
+     <div class="ok"><small>Movimientos conciliados</small><b>${t.conciliados} de ${t.movimientos}</b></div>
+     <div class="${t.pendientes ? 'wa' : 'ok'}"><small>Del banco, por revisar</small><b>${t.pendientes}</b></div>
+     <div class="${j.sin_banco.length ? 'dn' : 'ok'}"><small>Anotado sin respaldo en el banco</small><b>${j.sin_banco.length}</b></div></div>`;
+  // cómo se justificó
+  const v = j.vinculos.map(x => `<li>${x.modo === 'creado' ? 'Generado por el sistema' : x.modo === 'manual' ? 'Emparejado a mano' : 'Emparejado solo'} · ${esc(NOM_GRUPO[x.tipo] || x.tipo)}: <b>${x.movimientos}</b> mov. por ${pesos(x.importe)}</li>`).join('');
+  h += `<div class="msg inf"><b>Cómo se justificó cada movimiento del banco</b><ul>${v}
+     ${gr.qr_billeteras ? `<li>Cobros con QR / transferencia en la playa: <b>${gr.qr_billeteras.cantidad}</b> por ${pesos(gr.qr_billeteras.creditos)} → control de ventas por día (abajo)</li>` : ''}
+     ${gr.tarjetas ? `<li>Liquidaciones de tarjetas: <b>${gr.tarjetas.cantidad}</b> por ${pesos(gr.tarjetas.creditos)} → control de ventas</li>` : ''}</ul></div>`;
+  // del banco, por revisar
+  const cli = (PF && PF.clientes) || [];
+  h += `<h3>Del banco, por revisar <small class="mu">nadie los anotó: decí qué son</small></h3>` + (!j.pendientes.length ? '<p class="mu">Nada por revisar.</p>' :
+    `<div class="tbl"><table><thead><tr><th>Fecha</th><th>Concepto del banco</th><th class="r">Importe</th><th style="min-width:280px">Qué es</th></tr></thead><tbody>` +
+    j.pendientes.map(p => `<tr><td>${fdia(p.fecha)}</td><td>${esc(p.concepto)}${p.contraparte ? `<br><small class="mu">${esc(p.contraparte)}</small>` : ''}${p.cuit ? ` <small class="mu">CUIT ${esc(p.cuit)}</small>` : ''}</td>
+      <td class="r">${pesos(p.importe)}</td><td><div class="row" style="gap:6px">
+      ${p.importe > 0 && p.grupo === 'transferencias_recibidas' ? `<select data-cli="${p.id}" style="flex:1;min-width:150px"><option value="">Es cobranza de…</option>${cli.map(c => `<option value="${c.id}" ${c.id === p.cliente_id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
+        <button class="btn sm" data-cob="${p.id}">Guardar</button>` : ''}
+      <button class="btn sec sm" data-rev="${p.id}">Otra cosa…</button></div></td></tr>`).join('') + '</tbody></table></div>');
+  // anotado sin respaldo
+  h += `<h3>Anotado sin respaldo en el banco <small class="mu">control cruzado: está en la plataforma pero no en el extracto</small></h3>` +
+    (sinDeb ? `<div class="msg wa">El extracto de este período no trae los pagos (débitos): por eso los pagos anotados aparecen acá. Con el extracto completo se emparejan solos.</div>` : '') +
+    (!j.sin_banco.length ? '<p class="mu">Todo lo anotado aparece en el banco.</p>' :
+    `<div class="list"><table><thead><tr><th>Fecha</th><th>Qué se anotó</th><th class="r">Importe</th><th>Cargó</th><th></th></tr></thead><tbody>` +
+    j.sin_banco.map(r => `<tr><td>${fdia(r.fecha)}${r.reciente ? ' <span class="pill mu">puede acreditarse después</span>' : ''}</td><td>${esc(r.detalle || '')}</td>
+      <td class="r">${pesos(r.importe)}</td><td>${esc(r.autor || '')}</td>
+      <td style="white-space:nowrap"><button class="btn sec sm" data-av="${r.tipo}|${r.id}">Avisar</button>${j.auditor && r.movimiento_id ? ` <button class="btn dn sm" data-anu="${r.movimiento_id}">Anular</button>` : ''}</td></tr>`).join('') + '</tbody></table></div>');
+  // ventas por día
+  if (ventas.length) h += `<h3>Ventas con QR y tarjeta: banco contra cierres</h3>
+    <p class="mu" style="font-size:12px;margin:0 0 6px">El banco acredita el QR con ${fmt(j.comision_qr, 3)}% de comisión descontada; el bruto es lo que se vendió. Lo de varios días (fines de semana, feriados) entra junto el día hábil siguiente: compará los totales.</p>
+    <div class="list tbl"><table><thead><tr><th>Día</th><th class="r">QR acreditado</th><th class="r">QR bruto</th><th class="r">Comisión</th><th class="r">Tarjetas acreditadas</th><th class="r">Vendido QR (cierres)</th><th class="r">Vendido tarjeta (cierres)</th></tr></thead><tbody>` +
+    ventas.map(x => `<tr><td>${fdia(x.fecha)}</td><td class="r">${x.qr_neto ? pesos(x.qr_neto) : ''}</td><td class="r">${x.qr_bruto ? pesos(x.qr_bruto) : ''}</td>
+      <td class="r">${x.qr_neto ? pesos(x.qr_bruto - x.qr_neto) : ''}</td><td class="r">${x.tarjetas ? pesos(x.tarjetas) : ''}</td>
+      <td class="r">${x.vendido_qr ? pesos(x.vendido_qr) : ''}</td><td class="r">${x.vendido_tarjeta ? pesos(x.vendido_tarjeta) : ''}</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td>Total</td><td class="r">${pesos(sum('qr_neto'))}</td><td class="r">${pesos(sum('qr_bruto'))}</td><td class="r">${pesos(sum('qr_bruto') - sum('qr_neto'))}</td>
+      <td class="r">${pesos(sum('tarjetas'))}</td><td class="r">${pesos(sum('vendido_qr'))}</td><td class="r">${pesos(sum('vendido_tarjeta'))}</td></tr></tfoot></table></div>`;
+  if (j.revisados.length) h += `<h3>Explicados a mano</h3><table><tbody>` + j.revisados.map(r => `<tr><td>${fdia(r.fecha)}</td><td>${esc(r.concepto)}</td><td class="r">${pesos(r.importe)}</td>
+      <td>${esc(r.nota || '')} <small class="mu">· ${esc(r.por || '')}</small></td><td><button class="x" title="Volver a pendiente" data-pen="${r.id}">↺</button></td></tr>`).join('') + '</tbody></table>';
+  $('bc-res').innerHTML = h;
+  const B2 = $('bc-res'), hecho = r => { toast(r.ok ? 'Listo' : r.error || 'No se pudo'); if (r.ok) cargarConc(); };
+  B2.querySelectorAll('[data-cob]').forEach(b => b.onclick = async () => {
+    const c = B2.querySelector(`[data-cli="${b.dataset.cob}"]`).value; if (!c) return toast('Elegí el cliente');
+    hecho(await api('/api/banco/conciliacion', { cliente: { id: +b.dataset.cob, cliente_id: +c } })); });
+  B2.querySelectorAll('[data-rev]').forEach(b => b.onclick = async () => {
+    const nota = prompt('¿Qué es este movimiento? (ej.: transferencia desde Mercado Pago, aporte de socio…)'); if (!nota) return;
+    hecho(await api('/api/banco/conciliacion', { revisado: { id: +b.dataset.rev, nota } })); });
+  B2.querySelectorAll('[data-pen]').forEach(b => b.onclick = async () => hecho(await api('/api/banco/conciliacion', { pendiente: +b.dataset.pen })));
+  B2.querySelectorAll('[data-av]').forEach(b => b.onclick = async () => {
+    const [tipo, id] = b.dataset.av.split('|'); const nota = prompt('Mensaje para quien lo cargó (opcional):', 'No aparece en el extracto del banco. Si está de más, anulalo.');
+    if (nota === null) return; hecho(await api('/api/banco/conciliacion', { avisar: { tipo, id: +id, nota } })); });
+  B2.querySelectorAll('[data-anu]').forEach(b => b.onclick = async () => {
+    const motivo = prompt('Motivo de la anulación:', 'Control cruzado con el banco: no está en el extracto'); if (!motivo) return;
+    const r = await api('/api/carga/anular', { id: +b.dataset.anu, motivo }); if (r.ok) await api('/api/banco/conciliacion', { conciliar: { desde: j.desde, hasta: j.hasta } }); hecho(r); });
+}
+
 function pintarUltBancos(l) {
   const nb = c => (INI.bancos.find(b => b.codigo === c) || {}).nombre || c;
   $('b-ult').innerHTML = !l.length ? '<p class="mu">Todavía no hay extractos cargados.</p>' :
@@ -1087,6 +1231,9 @@ async function cargarPerfil() {
   $('q-bill').innerHTML = j.billetes.map(b => `<div class="fld"><label>$ ${fmt(b, 0)}</label><input class="num" inputmode="numeric" data-b="${b}" placeholder="0"></div>`).join('');
   $('q-bill').querySelectorAll('input').forEach(i => i.oninput = totalArqueo); $('q-otros').oninput = totalArqueo;
   pintarBadgeAvisos(j.avisos_sin_leer);
+  // la carga manual de antes queda para el auditor: cada operario carga en sus pestañas
+  if (!j.auditor) { document.querySelectorAll('a[href="carga.html"]').forEach(a => a.hidden = true);
+    document.querySelectorAll('aside.nav .grp').forEach(g => { if (g.textContent.trim() === 'Otras cargas') g.hidden = true; }); }
   return visibles;
 }
 function pintarBadgeAvisos(n) { ['n-avisos', 'n-avisos2'].forEach(i => { $(i).hidden = !n; $(i).textContent = n; }); }
@@ -1260,7 +1407,7 @@ $('pr-guardar').onclick = async () => {
 async function cargarAvisos() {
   const j = await api('/api/avisos'); if (!j.ok) return $('av-lista').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
   pintarBadgeAvisos(j.sin_leer);
-  const IR = { tiradas: 'caja', depositos: 'depositos', cheque: 'prestamos', precio: 'precios', arqueo: 'caja' };
+  const IR = { tiradas: 'caja', depositos: 'depositos', cheque: 'prestamos', precio: 'precios', arqueo: 'caja', banco: 'banco' };
   $('av-lista').innerHTML = (!j.calculados.length && !j.avisos.length) ? '<p class="mu">No hay avisos. Todo al día.</p>' :
     j.calculados.map(a => `<div class="av-item nuevo"><cpn-i n="alerta" t></cpn-i><div><b>${esc(a.titulo)}</b><small>${esc(a.detalle || '')}</small></div>${IR[a.tipo] ? `<button class="btn sec sm" data-ir="${IR[a.tipo]}">Ver</button>` : ''}</div>`).join('') +
     j.avisos.map(a => `<div class="av-item ${a.leido ? '' : 'nuevo'}"><cpn-i n="${a.leido ? 'ok' : 'alerta'}" t></cpn-i><div><b>${esc(a.titulo)}</b><small>${esc(a.detalle || '')}</small>

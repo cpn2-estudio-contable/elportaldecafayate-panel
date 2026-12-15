@@ -42,6 +42,9 @@ const RUTAS = {
   'POST /api/stock/movimiento': 'stock_movimiento', // {tipo: compra|medicion|ajuste, producto_id, fecha, litros, comprobante, observacion}
   'POST /api/banco/confirmar': 'banco_confirmar',   // {lectura_id, banco, cuenta, reemplazar?, dias:[{fecha, saldo_inicial, saldo_final, grupos}], cambios}
   'GET /api/banco/lista': 'banco_listar',           // ?desde&hasta&banco
+  'POST /api/banco/movimientos': 'banco_movs_guardar', // detalle del extracto en partes: {banco, cuenta, archivo, empresa_cuit, movs:[[fecha, ref, causal, concepto, importe, saldo, orden]], conciliar?: {desde, hasta}}
+  'GET /api/banco/conciliacion': 'banco_conciliacion',  // ?banco&desde&hasta: emparejado, por revisar, sin respaldo en el banco y ventas con QR por día
+  'POST /api/banco/conciliacion': 'banco_conciliacion_accion', // {cliente:{id, cliente_id}} | {revisado:{id, nota}} | {pendiente:id} | {vincular:{id, ref_tipo, ref_id}} | {desvincular:id} | {avisar:{tipo, id, nota}} | {conciliar:{banco, desde, hasta}}
   'GET /api/seguimiento/cobros': 'seguimiento_cobros', // ?anio&mes: vendido (cierres) vs acreditado (bancos)
   // cierre de Z-System (db/13_cierre_zsystem.sql): remitos por cliente, tiradas y gastos
   'GET /api/playa/seguimiento': 'playa_seguimiento', // ?desde&hasta: remitos por cliente, tiradas (y huecos en la numeración), gastos por concepto
@@ -65,7 +68,7 @@ const RUTAS = {
   'POST /api/precios': 'precios_gestion',           // {fecha, turno?, precios: [{producto_id, precio}]}
   'POST /api/gasto/concepto': 'concepto_gasto_clasificar', // auditor: {id, tipo: fijo|variable|sin_clasificar, rubro}
 };
-const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar']);   // admiten hasta 80 KB
+const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar', 'POST /api/banco/movimientos']);   // admiten hasta 80 KB
 
 // --- Neon por HTTP (sin dependencias) ---
 async function sql(env, query, params = []) {
