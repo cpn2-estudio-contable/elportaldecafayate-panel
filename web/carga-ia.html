@@ -24,6 +24,8 @@ aside.nav{background:var(--pn);border:1px solid var(--bd);border-radius:14px;pad
 .main{display:flex;flex-direction:column;gap:10px;min-width:0;padding-bottom:40px}
 .topbar{background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:10px}
 .topbar h1{font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar.como{background:#fff8e1;border-color:#f0c36d}
+.topbar select#como{max-width:220px}
 .topbar h1 small{display:block;font-weight:400;color:var(--mu);font-size:11px}
 .av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--ac),#38bdf8);color:#fff;display:grid;place-items:center;font-weight:700;font-size:11px;flex-shrink:0}
 .out{border:1px solid var(--bd);background:#fff;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;color:#3a3f4b;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
@@ -168,6 +170,7 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
  <div class="topbar">
   <div class="av" id="uAv">··</div>
   <h1><span id="tit">Cierre de turno</span><small id="who"></small></h1>
+  <select class="out" id="como" hidden title="Ver la pantalla como la ve cada operario"></select>
   <a class="out" href="carga.html" title="Carga manual"><cpn-i n="cargar"></cpn-i><span>Carga manual</span></a>
   <button class="out" id="salir">Salir</button>
  </div>
@@ -1188,12 +1191,28 @@ $('a-q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDef
 // formulario de la base -> pestaña de la pantalla (avisos lo ven todos)
 const TAB_FORM = { cierre: ['cierre'], banco: ['banco'], stock: ['stock'], playa: ['playa'], seg: ['seg'],
   caja: ['caja', 'arqueo', 'pagos'], depositos: ['pagos'], prestamos: ['prestamos'], precios: ['precios'] };
-let PF = null, CAJA = null;
+let PF = null, CAJA = null, COMO = sessionStorage.getItem('cpn2_como') || '';
 const opts = (l, vacio) => (vacio ? `<option value="">${esc(vacio)}</option>` : '') + l.map(x => `<option value="${x.id}">${esc(x.nombre)}</option>`).join('');
-const tiene = f => PF && (PF.auditor || PF.formularios.some(x => x.codigo === f));
+const tiene = f => PF && ((PF.auditor && !PF.viendo_como) || PF.formularios.some(x => x.codigo === f));
+const VISTA = PF => PF && (!PF.auditor || PF.viendo_como);   // se ve como operario
 async function cargarPerfil() {
-  const j = await api('/api/perfil'); if (!j.ok) return;
+  const j = await api('/api/perfil' + qs({ como: COMO })); if (!j.ok) return;
   PF = j;
+  // auditor: "Ver como" muestra la pantalla tal como la ve cada operario (sus pestañas, cajas, conceptos y avisos)
+  if (j.auditor) {
+    $('como').hidden = false;
+    $('como').innerHTML = '<option value="">Ver como: yo (auditor)</option>' + (j.usuarios_carga || []).map(u => `<option value="${u.id}">Ver como: ${esc(u.nombre)}</option>`).join('');
+    $('como').value = j.viendo_como ? String(j.viendo_como.id) : '';
+    if (!j.viendo_como && COMO) { COMO = ''; sessionStorage.removeItem('cpn2_como'); }
+    $('como').onchange = async () => {
+      COMO = $('como').value; COMO ? sessionStorage.setItem('cpn2_como', COMO) : sessionStorage.removeItem('cpn2_como');
+      CAJA = null; const vis = await cargarPerfil();
+      irA(vis.includes('cierre') ? 'cierre' : tiene('caja') ? 'caja' : vis[0]);
+      toast(PF.viendo_como ? 'Viendo como ' + PF.viendo_como.nombre + '. Lo que cargues queda a tu nombre.' : 'Volviste a tu vista de auditor');
+    };
+  }
+  document.querySelector('.topbar').classList.toggle('como', !!j.viendo_como);
+  ['a-resumen', 'a-grid'].forEach(i => $(i).hidden = false);
   const visibles = Object.keys(TAB_FORM).filter(t => TAB_FORM[t].some(tiene)).concat('avisos');
   document.querySelectorAll('.tab').forEach(b => b.hidden = !visibles.includes(b.dataset.tab));
   // el asistente controla cierres y extractos: sólo para quien los carga
@@ -1232,8 +1251,9 @@ async function cargarPerfil() {
   $('q-bill').querySelectorAll('input').forEach(i => i.oninput = totalArqueo); $('q-otros').oninput = totalArqueo;
   pintarBadgeAvisos(j.avisos_sin_leer);
   // la carga manual de antes queda para el auditor: cada operario carga en sus pestañas
-  if (!j.auditor) { document.querySelectorAll('a[href="carga.html"]').forEach(a => a.hidden = true);
-    document.querySelectorAll('aside.nav .grp').forEach(g => { if (g.textContent.trim() === 'Otras cargas') g.hidden = true; }); }
+  const op = VISTA(j);
+  document.querySelectorAll('a[href="carga.html"]').forEach(a => a.hidden = op);
+  document.querySelectorAll('aside.nav .grp').forEach(g => { if (g.textContent.trim() === 'Otras cargas') g.hidden = op; });
   return visibles;
 }
 function pintarBadgeAvisos(n) { ['n-avisos', 'n-avisos2'].forEach(i => { $(i).hidden = !n; $(i).textContent = n; }); }
@@ -1405,7 +1425,7 @@ $('pr-guardar').onclick = async () => {
 
 // ================= AVISOS =================
 async function cargarAvisos() {
-  const j = await api('/api/avisos'); if (!j.ok) return $('av-lista').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  const j = await api('/api/avisos' + qs({ como: COMO })); if (!j.ok) return $('av-lista').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
   pintarBadgeAvisos(j.sin_leer);
   const IR = { tiradas: 'caja', depositos: 'depositos', cheque: 'prestamos', precio: 'precios', arqueo: 'caja', banco: 'banco' };
   $('av-lista').innerHTML = (!j.calculados.length && !j.avisos.length) ? '<p class="mu">No hay avisos. Todo al día.</p>' :
@@ -1414,6 +1434,8 @@ async function cargarAvisos() {
       <small>${esc(a.de || 'Sistema')} · ${new Date(a.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</small></div>
       ${a.leido ? '' : `<button class="btn sec sm" data-leido="${a.id}">Leído</button>`}</div>`).join('');
   $('av-lista').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irA(b.dataset.ir));
+  if (PF && PF.viendo_como) document.querySelectorAll('#av-lista [data-leido], #av-todos').forEach(b => b.hidden = true);   // los avisos son del operario: el auditor sólo mira
+  else $('av-todos').hidden = false;
   $('av-lista').querySelectorAll('[data-leido]').forEach(b => b.onclick = async () => { await api('/api/avisos/leido', { ids: [+b.dataset.leido] }); cargarAvisos(); });
   $('av-todos').onclick = async () => { const ids = j.avisos.filter(a => !a.leido).map(a => a.id); if (ids.length) await api('/api/avisos/leido', { ids }); cargarAvisos(); };
 }
@@ -1422,7 +1444,7 @@ Promise.all([cargarInicio(), cargarPerfil()]).then(([, visibles]) => {
   pintarChat();
   if (visibles && !visibles.includes('cierre')) irA(tiene('caja') ? 'caja' : visibles[0]);
 });
-setInterval(() => { if (!document.hidden) api('/api/perfil').then(j => j.ok && pintarBadgeAvisos(j.avisos_sin_leer)); }, 120000);
+setInterval(() => { if (!document.hidden) api('/api/perfil' + qs({ como: COMO })).then(j => j.ok && pintarBadgeAvisos(j.avisos_sin_leer)); }, 120000);
 </script>
 </body>
 </html>

@@ -188,3 +188,8 @@ el sistema al 15/12/2026 es igual al de la planilla.
   - `GET /api/banco/conciliacion?desde&hasta`;
   - `POST /api/banco/conciliacion`, con las acciones `cliente`, `revisado`, `pendiente`, `vincular`, `desvincular`, `avisar` y `conciliar`.
 - Precios: si un cierre de turno trae un precio distinto al vigente, el trigger `precio_desde_cierre` lo registra en `precios_combustible` y avisa.
+
+## Ver como cada operario (`db/18_ver_como.sql`)
+
+- `GET /api/perfil?como=<usuario_id>` y `GET /api/avisos?como=<usuario_id>`: el auditor recibe las pestañas, cajas, conceptos y avisos tal como los ve ese operario. Además, `usuarios_carga` trae la lista de operarios para el selector y `viendo_como` dice a quién se está mirando.
+- En `carga-ia.html` el auditor tiene el selector "Ver como" arriba a la derecha y la barra se pone amarilla mientras mira. Lo que cargue en ese modo queda a su nombre, y no marca como leídos los avisos del operario.
