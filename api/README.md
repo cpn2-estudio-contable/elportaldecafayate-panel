@@ -212,3 +212,12 @@ Ahora todos cargan en `carga-ia.html`. En el sitio, `carga.html` sólo redirige 
 - La **Revisión** de cargas pendientes u observadas pasó a una pestaña de `carga-ia.html`, sólo para el auditor (`/api/carga/lista` y `/api/carga/revisar`).
   El aviso de "cargas para revisar" del panel de Administración abre `carga-ia.html#revision`.
 - La configuración (conceptos, cajas, usuarios) sigue en `panel.html` › Configuración. El auditor vuelve al panel con el botón "Administración".
+
+## Cash flow con la base real (db/20_cashflow_real.sql)
+
+- `/api/data?anio=&mes=`: septiembre 2026 sigue saliendo de `cashflow_semanal` (planilla del informe, `periodo.modo = 'planilla'`).
+  Desde octubre `api_datos` usa `cashflow_real(anio, mes)` (`modo = 'real'`), con las mismas líneas y semanas 1–7 / 8–14 / 15–21 / 22–28 / 29–fin.
+- Cada línea trae `o: {mig, nuevo, banco}`: migrado de planillas (`lote_id`), cargado en la plataforma, o extracto sin registro vinculado.
+- `periodo.cobertura`: días con cierre, días con extracto por banco, hasta cuándo hay migrado y desde cuándo hay carga nueva.
+- `terceros.linea_cf` dice a qué línea va lo pagado a cada tercero (proveedores → Compra combustible; acreedores → Pago préstamo NO BANCARIO).
+- Sin extractos, los cobros con tarjeta, QR y transferencias no aparecen: el panel lo avisa.
