@@ -163,8 +163,9 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
  <button class="nv tab" data-tab="prestamos"><cpn-i n="impuestos" t></cpn-i>Préstamos y cheques</button>
  <button class="nv tab" data-tab="precios"><cpn-i n="combustible" t></cpn-i>Precios de combustible</button>
  <button class="nv tab" data-tab="avisos"><cpn-i n="alerta" t></cpn-i>Avisos<span class="n" id="n-avisos" hidden></span></button>
- <div class="grp">Otras cargas</div>
- <a class="nv" href="carga.html"><cpn-i n="cargar" t></cpn-i><span>Carga manual<small>Movimientos · mis cargas</small></span></a>
+ <button class="nv tab" data-tab="revision" hidden><cpn-i n="revision" t></cpn-i>Revisión<span class="n" id="n-rev" hidden></span></button>
+ <div class="grp" data-solo-aud hidden>Auditor</div>
+ <a class="nv" href="panel.html" data-adm data-solo-aud hidden><cpn-i n="barras" t></cpn-i><span>Administración<small>Tablero · revisión · configuración</small></span></a>
 </aside>
 
 <div class="main">
@@ -172,7 +173,7 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
   <div class="av" id="uAv">··</div>
   <h1><span id="tit">Cierre de turno</span><small id="who"></small></h1>
   <select class="out" id="como" hidden title="Ver la pantalla como la ve cada operario"></select>
-  <a class="out" href="carga.html" title="Carga manual"><cpn-i n="cargar"></cpn-i><span>Carga manual</span></a>
+  <a class="out" href="panel.html" data-adm data-solo-aud hidden title="Volver al panel de Administración"><cpn-i n="barras"></cpn-i><span>Administración</span></a>
   <button class="out" id="salir">Salir</button>
  </div>
 
@@ -402,6 +403,20 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
     <div id="av-lista"></div>
    </div>
   </section>
+
+  <!-- ================= REVISIÓN (auditor) ================= -->
+  <section class="view" id="v-revision">
+   <div class="card">
+    <h2><cpn-i n="revision" t></cpn-i>Revisión de cargas</h2>
+    <p class="sub">Las cargas de caja que quedaron pendientes (por alertas: monto fuera de lo habitual, fecha vieja, etc.). Aprobá las que están bien u observá las que el operario tiene que corregir.</p>
+    <div class="row" style="margin-bottom:10px">
+     <div class="fld"><label>Estado</label><select id="rv-est"><option value="pendiente">Pendientes</option><option value="observado">Observadas</option><option value="">Todas</option></select></div>
+     <div class="fld"><label>Desde</label><input type="date" id="rv-desde"></div><div class="fld"><label>Hasta</label><input type="date" id="rv-hasta"></div>
+     <button class="btn" id="rv-ok" disabled>Aprobar seleccionadas</button>
+    </div>
+    <div id="rv-lista"></div>
+   </div>
+  </section>
  </main>
 
  <!-- ================= ASISTENTE ================= -->
@@ -431,6 +446,7 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
  <button class="tab" data-tab="prestamos"><cpn-i n="impuestos" t></cpn-i>Préstamos</button>
  <button class="tab" data-tab="precios"><cpn-i n="combustible" t></cpn-i>Precios</button>
  <button class="tab" data-tab="avisos"><cpn-i n="alerta" t></cpn-i>Avisos<span class="n" id="n-avisos2" hidden></span></button>
+ <button class="tab" data-tab="revision" hidden><cpn-i n="revision" t></cpn-i>Revisión<span class="n" id="n-rev2" hidden></span></button>
  <button data-asis><cpn-i n="chispa" t></cpn-i>Asistente</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -487,7 +503,7 @@ async function cargarInicio() {
   if (!$('g-mes').value) $('g-mes').value = String(j.hoy).slice(0, 7);
 }
 const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', playa: 'Playeros, clientes y gastos', seg: 'Seguimiento de cobros',
-  caja: 'Caja', depositos: 'Depósitos y pagos', prestamos: 'Préstamos y cheques', precios: 'Precios de combustible', avisos: 'Avisos' };
+  caja: 'Caja', depositos: 'Depósitos y pagos', prestamos: 'Préstamos y cheques', precios: 'Precios de combustible', avisos: 'Avisos', revision: 'Revisión de cargas' };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => irA(t.dataset.tab));
 document.querySelector('[data-asis]').onclick = () => document.querySelector('.asis').scrollIntoView({ behavior: 'smooth', block: 'start' });
 function irA(tab) {
@@ -496,7 +512,7 @@ function irA(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg(); if (tab === 'playa') cargarPlaya();
   if (tab === 'caja') cargarCaja(); if (tab === 'depositos') cargarDepositos(); if (tab === 'prestamos') cargarPrestamos();
-  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos(); if (tab === 'banco') cargarConc();
+  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos(); if (tab === 'revision') cargarRevision(); if (tab === 'banco') cargarConc();
 }
 $('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.replace('./'); };
 
@@ -1309,7 +1325,8 @@ async function cargarPerfil() {
   }
   document.querySelector('.topbar').classList.toggle('como', !!j.viendo_como);
   ['a-resumen', 'a-grid'].forEach(i => $(i).hidden = false);
-  const visibles = Object.keys(TAB_FORM).filter(t => TAB_FORM[t].some(tiene)).concat('avisos');
+  const visibles = Object.keys(TAB_FORM).filter(t => TAB_FORM[t].some(tiene)).concat('avisos', j.auditor && !j.viendo_como ? ['revision'] : []);
+  if (j.auditor && !j.viendo_como) contarRevision();
   document.querySelectorAll('.tab').forEach(b => b.hidden = !visibles.includes(b.dataset.tab));
   // el asistente controla cierres y extractos: sólo para quien los carga
   if (!tiene('cierre') && !tiene('banco')) {
@@ -1346,10 +1363,10 @@ async function cargarPerfil() {
   $('q-bill').innerHTML = j.billetes.map(b => `<div class="fld"><label>$ ${fmt(b, 0)}</label><input class="num" inputmode="numeric" data-b="${b}" placeholder="0"></div>`).join('');
   $('q-bill').querySelectorAll('input').forEach(i => i.oninput = totalArqueo); $('q-otros').oninput = totalArqueo;
   pintarBadgeAvisos(j.avisos_sin_leer);
-  // la carga manual de antes queda para el auditor: cada operario carga en sus pestañas
+  // el acceso al panel de Administración es sólo del auditor (y se oculta mientras mira "como" un operario)
   const op = VISTA(j);
-  document.querySelectorAll('a[href="carga.html"]').forEach(a => a.hidden = op);
-  document.querySelectorAll('aside.nav .grp').forEach(g => { if (g.textContent.trim() === 'Otras cargas') g.hidden = op; });
+  document.querySelectorAll('[data-solo-aud]').forEach(a => a.hidden = op || !j.auditor);
+  document.querySelectorAll('[data-adm]').forEach(a => a.onclick = () => localStorage.setItem('cpn2_panel', 'admin'));
   return visibles;
 }
 function pintarBadgeAvisos(n) { ['n-avisos', 'n-avisos2'].forEach(i => { $(i).hidden = !n; $(i).textContent = n; }); }
@@ -1538,9 +1555,55 @@ async function cargarAvisos() {
 
 Promise.all([cargarInicio(), cargarPerfil()]).then(([, visibles]) => {
   pintarChat();
-  if (visibles && !visibles.includes('cierre')) irA(tiene('caja') ? 'caja' : visibles[0]);
+  const h = location.hash.slice(1);     // ej. carga-ia.html#revision desde el panel de Administración
+  if (visibles && visibles.includes(h)) irA(h);
+  else if (visibles && !visibles.includes('cierre')) irA(tiene('caja') ? 'caja' : visibles[0]);
 });
 setInterval(() => { if (!document.hidden) api('/api/perfil' + qs({ como: COMO })).then(j => j.ok && pintarBadgeAvisos(j.avisos_sin_leer)); }, 120000);
+
+// ================= REVISIÓN (auditor): cargas de caja pendientes u observadas =================
+const masDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); };
+async function contarRevision() {
+  const h = (PF && PF.hoy) || iso(new Date());
+  const r = await api('/api/carga/lista' + qs({ desde: masDias(h, -400), hasta: h, estado: 'pendiente', origen: 'carga' }));
+  const n = r.ok ? r.movimientos.length : 0;
+  ['n-rev', 'n-rev2'].forEach(i => { $(i).hidden = !n; $(i).textContent = n; });
+}
+['rv-est', 'rv-desde', 'rv-hasta'].forEach(i => $(i).onchange = cargarRevision);
+async function cargarRevision() {
+  const h = (PF && PF.hoy) || iso(new Date());
+  if (!$('rv-hasta').value) { $('rv-hasta').value = h; $('rv-desde').value = masDias(h, -60); }
+  $('rv-lista').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  const r = await api('/api/carga/lista' + qs({ desde: $('rv-desde').value, hasta: $('rv-hasta').value, estado: $('rv-est').value, origen: 'carga' }));
+  if (!r.ok) return $('rv-lista').innerHTML = `<div class="msg err">${esc(r.error)}</div>`;
+  const L = r.movimientos.filter(m => m.estado !== 'anulado');
+  const pill = { pendiente: 'wa', observado: 'dn', aprobado: 'ok' };
+  $('rv-lista').innerHTML = !L.length ? '<div class="msg ok i"><cpn-i n="ok"></cpn-i><div>No hay cargas para revisar.</div></div>' :
+    `<div class="list"><table><thead><tr><th><input type="checkbox" id="rv-todos"></th><th>Fecha</th><th>Concepto</th><th>Caja</th><th>Cargó</th><th class="r">Importe</th><th>Alertas / nota</th><th>Estado</th><th></th></tr></thead><tbody>` +
+    L.map(m => `<tr><td>${m.estado !== 'aprobado' ? `<input type="checkbox" class="rv-sel" value="${m.id}">` : ''}</td><td>${fdia(m.fecha)}</td>
+      <td><b>${esc(m.imputacion || m.concepto)}</b>${m.observacion ? `<br><small class="mu">${esc(m.observacion)}</small>` : ''}</td><td>${esc(m.fuente || '—')}</td><td>${esc(m.cargado_por_nombre || '—')}</td>
+      <td class="r">${pesos(m.importe)}</td><td><small>${(m.alertas || []).map(a => esc(a.msg)).join(' · ')}${m.nota_revision ? `<br><i>Nota: ${esc(m.nota_revision)}</i>` : ''}</small></td>
+      <td><span class="pill ${pill[m.estado] || 'mu'}">${esc(m.estado)}</span></td>
+      <td style="white-space:nowrap">${m.estado !== 'aprobado' ? `<button class="btn sm" data-rv="aprobado|${m.id}">Aprobar</button>` : ''} ${m.estado !== 'observado' ? `<button class="btn sec sm" data-rv="observado|${m.id}">Observar</button>` : ''}
+        <button class="btn dn sm" data-rv="anular|${m.id}">Anular</button></td></tr>`).join('') + '</tbody></table></div>';
+  const sel = () => { const n = document.querySelectorAll('.rv-sel:checked').length; $('rv-ok').disabled = !n; $('rv-ok').textContent = n ? `Aprobar ${n}` : 'Aprobar seleccionadas'; };
+  document.querySelectorAll('.rv-sel').forEach(c => c.onchange = sel);
+  if ($('rv-todos')) $('rv-todos').onchange = e => { document.querySelectorAll('.rv-sel').forEach(c => c.checked = e.target.checked); sel(); };
+  sel();
+  $('rv-lista').querySelectorAll('[data-rv]').forEach(b => b.onclick = async () => {
+    const [a, id] = b.dataset.rv.split('|'); let j;
+    if (a === 'anular') { const motivo = prompt('¿Por qué se anula? (queda registrado)'); if (!motivo || !motivo.trim()) return; j = await api('/api/carga/anular', { id: +id, motivo }); }
+    else { let nota = ''; if (a === 'observado') { nota = prompt('¿Qué tiene que corregir el operario?'); if (!nota || !nota.trim()) return; }
+      j = await api('/api/carga/revisar', { ids: [+id], estado: a, nota }); }
+    toast(j.ok ? 'Listo' : j.error); cargarRevision(); contarRevision();
+  });
+}
+$('rv-ok').onclick = async () => {
+  const ids = [...document.querySelectorAll('.rv-sel:checked')].map(c => +c.value);
+  if (!ids.length || !confirm(`¿Aprobar ${ids.length} carga(s)?`)) return;
+  const j = await api('/api/carga/revisar', { ids, estado: 'aprobado' });
+  toast(j.ok ? `${j.actualizados} cargas aprobadas` : j.error); cargarRevision(); contarRevision();
+};
 </script>
 </body>
 </html>

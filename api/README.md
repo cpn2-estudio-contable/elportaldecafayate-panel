@@ -203,3 +203,12 @@ Para Emiliano y Viviana (y el auditor). Sirve cuando no está el archivo o la IA
 - **Bancos**: botón "Cargar movimientos a mano" en la pestaña Bancos. Un renglón por movimiento (fecha, tipo, detalle con nombre y CUIT, comprobante, importe, saldo opcional).
   El tipo agrega al concepto la palabra que usa el banco (TRANSF, DEPOSITO EFECTIVO, COMISION…), así `banco_clasificar` lo agrupa igual que el extracto.
   Se guarda con `POST /api/banco/movimientos` (`archivo = 'Carga manual'`, causal `MANUAL`) en la misma cuenta que el último extracto de ese banco, y se concilia.
+
+## Se quitó la pantalla de carga vieja (`carga.html`)
+
+Era la primera proyección (Ingreso / Gasto / Mov. de caja con "Lo diario de hoy"). Cargaba movimientos sueltos, sin los automatismos de `caja_guardar`
+(depósito para controlar con el banco, cobranza en la cuenta del cliente, la otra punta del pase, avisos) y repetía lo que hoy sale solo del banco.
+Ahora todos cargan en `carga-ia.html`. En el sitio, `carga.html` sólo redirige a `carga-ia.html`, para que no fallen los favoritos viejos.
+- La **Revisión** de cargas pendientes u observadas pasó a una pestaña de `carga-ia.html`, sólo para el auditor (`/api/carga/lista` y `/api/carga/revisar`).
+  El aviso de "cargas para revisar" del panel de Administración abre `carga-ia.html#revision`.
+- La configuración (conceptos, cajas, usuarios) sigue en `panel.html` › Configuración. El auditor vuelve al panel con el botón "Administración".
