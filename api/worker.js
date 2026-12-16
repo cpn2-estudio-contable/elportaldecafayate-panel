@@ -36,6 +36,7 @@ const RUTAS = {
   'GET /api/cargaia/inicio': 'cargaia_inicio',      // turnos, medios, productos, bancos, pendientes, stock y últimas cargas
   'GET /api/operario/pendientes': 'operario_pendientes', // ?dias: qué cierres y extractos faltan
   'POST /api/cierre/confirmar': 'cierre_confirmar', // {lectura_id, sistema, fecha, turno, numero_cierre, ..., resumen, combustibles, cobros, remitos, tiradas, gastos, otros_ingresos, totalizadores, cambios}
+  'POST /api/cierre/manual': 'cierre_manual_iniciar', // {} → {lectura_id}: cierre cargado a mano, sin PDF (db/19_carga_manual.sql)
   'GET /api/cierre/lista': 'cierre_listar',         // ?desde&hasta  |  ?id
   'POST /api/cierre/anular': 'cierre_anular',       // {id, motivo}: los litros vuelven al stock
   'GET /api/stock': 'stock_estado',

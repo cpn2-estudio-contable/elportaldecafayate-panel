@@ -193,3 +193,13 @@ el sistema al 15/12/2026 es igual al de la planilla.
 
 - `GET /api/perfil?como=<usuario_id>` y `GET /api/avisos?como=<usuario_id>`: el auditor recibe las pestañas, cajas, conceptos y avisos tal como los ve ese operario. Además, `usuarios_carga` trae la lista de operarios para el selector y `viendo_como` dice a quién se está mirando.
 - En `carga-ia.html` el auditor tiene el selector "Ver como" arriba a la derecha y la barra se pone amarilla mientras mira. Lo que cargue en ese modo queda a su nombre, y no marca como leídos los avisos del operario.
+
+## Carga manual (sin PDF ni Excel) (`db/19_carga_manual.sql`)
+
+Para Emiliano y Viviana (y el auditor). Sirve cuando no está el archivo o la IA no lo puede leer. Lo cargado a mano pasa por los mismos controles que lo importado.
+- **Cierre de turno**: botón "Cargar el cierre a mano" en la pestaña Cierre. `POST /api/cierre/manual` (`cierre_manual_iniciar`) abre una lectura vacía (`archivo_hash = 'manual:…'`) y el operario completa el mismo formulario
+  (litros × precio completa el importe). Se confirma con `POST /api/cierre/confirmar`, sin cambios en esa función: descuenta stock, controla duplicados, tiradas y remitos, y calcula la diferencia de caja.
+  El cierre queda con `cierres_turno.carga_manual = true` (lo pone un trigger) y en la lista aparece la marca "manual".
+- **Bancos**: botón "Cargar movimientos a mano" en la pestaña Bancos. Un renglón por movimiento (fecha, tipo, detalle con nombre y CUIT, comprobante, importe, saldo opcional).
+  El tipo agrega al concepto la palabra que usa el banco (TRANSF, DEPOSITO EFECTIVO, COMISION…), así `banco_clasificar` lo agrupa igual que el extracto.
+  Se guarda con `POST /api/banco/movimientos` (`archivo = 'Carga manual'`, causal `MANUAL`) en la misma cuenta que el último extracto de ese banco, y se concilia.
