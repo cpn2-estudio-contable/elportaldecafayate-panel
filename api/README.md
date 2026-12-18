@@ -54,6 +54,7 @@ Operario: carga y ve lo suyo. Auditor: además revisa, define parámetros y gest
 
 ## Asistente IA del tablero
 - Servidor: `api/ia.js` (modelo fijo `claude-haiku-5-5`) + `api/panel-contexto.js` (arma los datos de los paneles e indicadores ya calculados).
+- Asistente de carga (operarios): `api/ia-carga.js` + `api/manual-carga.js` (manual de cada sección de `carga-ia.html`: actualizarlo cuando cambie una pantalla).
 - Frontend: `web/asistente.js`, se agrega a `panel.html` con `<script src="asistente.js" charset="utf-8" defer></script>`.
 
 ## Indicadores de gestión (`db/06_indicadores.sql`)

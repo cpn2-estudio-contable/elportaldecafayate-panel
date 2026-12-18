@@ -1418,7 +1418,8 @@ async function preguntar(q) {
   const previo = histIA(), adj = PEND; PEND = []; pintarPend();
   hist.push({ rol: 'usuario', texto: q || 'Te adjunto esto, ¿me ayudás?', adj: adj.map(a => a.nombre) }); $('a-q').value = ''; pintarChat([]);
   $('a-msgs').insertAdjacentHTML('beforeend', '<div class="m a" id="a-esp"><span class="spin"></span></div>'); $('a-msgs').scrollTop = 1e9;
-  let j; try { j = await api('/api/ia/operario', { q, historial: previo, seccion: $('tit').textContent,
+  const secciones = [...new Set([...document.querySelectorAll('.tab[data-tab]')].filter(b => !b.hidden).map(b => TIT[b.dataset.tab]).filter(Boolean))];
+  let j; try { j = await api('/api/ia/operario', { q, historial: previo, seccion: $('tit').textContent, secciones,
     adjuntos: adj.map(({ nombre, tipo, datos, texto }) => ({ nombre, tipo, datos, texto })) }); } catch { j = { ok: false, error: 'No pudimos conectarnos.' }; }
   preguntar.on = false;
   let seguir = [];

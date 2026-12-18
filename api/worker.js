@@ -357,7 +357,8 @@ export default {
             if (!q) return resp(req, { ok: false, error: 'Escribí una pregunta' }, 400);
             if (q.length > MAX_INSTRUCCION) return resp(req, { ok: false, error: `La pregunta supera ${MAX_INSTRUCCION} caracteres` }, 413);
             const { usuario: _, ...estado } = inicio;
-            const r = await asistenteOperario(env, estado, b.historial, q, u.nombre, adjuntos, String(b.seccion || '').slice(0, 60));
+            const secciones = (Array.isArray(b.secciones) ? b.secciones : []).slice(0, 15).map(x => String(x || '').replace(/[^\p{L} ,.-]/gu, '').slice(0, 40)).filter(Boolean);
+            const r = await asistenteOperario(env, estado, b.historial, q, u.nombre, adjuntos, String(b.seccion || '').slice(0, 60), secciones);
             // si no pudo resolverlo, la IA agrega "DERIVAR: ..." -> el navegador arma el mail al estudio y el usuario lo confirma
             let a = r.respuesta, derivar = null;
             const m = a.match(/^\s*DERIVAR:\s*(.+)$/m);
