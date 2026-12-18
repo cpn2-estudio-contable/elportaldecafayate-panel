@@ -194,6 +194,7 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
  <button class="nv tab" data-tab="avisos"><cpn-i n="alerta" t></cpn-i>Avisos<span class="n" id="n-avisos" hidden></span></button>
  <button class="nv tab" data-tab="revision" hidden><cpn-i n="revision" t></cpn-i>Revisión<span class="n" id="n-rev" hidden></span></button>
  <div class="grp" data-solo-aud hidden>Auditor</div>
+ <button class="nv tab" data-tab="datapos" data-solo-aud hidden><cpn-i n="tarjeta" t></cpn-i><span>DATAPOS<small>Tarjetas, QR e impuestos</small></span></button>
  <a class="nv" href="panel.html" data-adm data-solo-aud hidden><cpn-i n="barras" t></cpn-i><span>Administración<small>Tablero · revisión · configuración</small></span></a>
 </aside>
 
@@ -292,6 +293,22 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
     <p class="sub">Prueba global: lo vendido con tarjeta, QR y transferencia en los cierres contra lo que entró a los bancos. No se concilia operación por operación.</p>
     <div class="row" style="margin-bottom:10px"><div class="fld"><label>Mes</label><input type="month" id="g-mes"></div></div>
     <div id="g-res"></div>
+   </div>
+  </section>
+
+  <!-- ================= DATAPOS (auditor): liquidaciones, costo por procesadora, impuestos y a acreditar ================= -->
+  <section class="view" id="v-datapos">
+   <div class="card">
+    <h2><cpn-i n="tarjeta" t></cpn-i>DATAPOS · tarjetas, QR e impuestos</h2>
+    <p class="sub">Lo que liquidó cada procesadora (Payway, Fiserv, Mercado Pago y Naranja): cuánto se facturó, cuánto se descontó y por qué, lo que falta acreditar y las alertas. Se actualiza solo todos los días a las 7:00.</p>
+    <div class="row" style="margin-bottom:10px">
+     <div class="fld"><label>Desde (fecha de liquidación)</label><input type="date" id="dp-desde"></div>
+     <div class="fld"><label>Hasta</label><input type="date" id="dp-hasta"></div>
+     <button class="btn sec" id="dp-ver">Ver</button>
+     <button class="btn" id="dp-sync"><cpn-i n="movimientos"></cpn-i> Actualizar desde DATAPOS</button>
+    </div>
+    <p class="mu" id="dp-sync-info" style="font-size:11.5px;margin:0 0 6px"></p>
+    <div id="dp-res"></div>
    </div>
   </section>
 
@@ -547,7 +564,7 @@ async function cargarInicio() {
   if (!$('g-mes').value) $('g-mes').value = String(j.hoy).slice(0, 7);
 }
 const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', playa: 'Playeros, clientes y gastos', seg: 'Seguimiento de cobros',
-  caja: 'Caja', depositos: 'Depósitos y pagos', prestamos: 'Préstamos y cheques', precios: 'Precios de combustible', avisos: 'Avisos', revision: 'Revisión de cargas' };
+  caja: 'Caja', depositos: 'Depósitos y pagos', prestamos: 'Préstamos y cheques', precios: 'Precios de combustible', avisos: 'Avisos', revision: 'Revisión de cargas', datapos: 'DATAPOS' };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => irA(t.dataset.tab));
 // ---------------- asistente: panel fijo que se despliega de derecha a izquierda ----------------
 const ASIS_KEY = 'cpn2_asis_abierto', PEND_KEY = 'cpn2_asis_pend';
@@ -572,7 +589,7 @@ function irA(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg(); if (tab === 'playa') cargarPlaya();
   if (tab === 'caja') cargarCaja(); if (tab === 'depositos') cargarDepositos(); if (tab === 'prestamos') cargarPrestamos();
-  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos(); if (tab === 'revision') cargarRevision(); if (tab === 'banco') cargarConc();
+  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos(); if (tab === 'revision') cargarRevision(); if (tab === 'banco') cargarConc(); if (tab === 'datapos') cargarDatapos();
 }
 $('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.replace('./'); };
 
@@ -1328,6 +1345,76 @@ async function cargarSeg() {
    </tbody></table>
    <p class="mu" style="font-size:11.5px">Plazos de acreditación usados: ${Object.entries(j.plazos || {}).map(([k, v]) => `${esc(k)} ${v} día(s)`).join(' · ')}. Las transferencias del día se cruzan con lo recibido ese mismo día en los bancos.</p>`;
 }
+
+// ================= DATAPOS (auditor) =================
+const DP_MARCA = { PRISMA: 'Payway (tarjetas)', FIRSTDATA: 'Fiserv (tarjetas)', FISERV: 'Fiserv (transferencias y QR)', MERCADOPAGO: 'Mercado Pago', NARANJA: 'Naranja' };
+const DP_ALERTA = { descuento_alto: 'Descuento alto', ajuste: 'Ajuste', devoluciones: 'Devolución', contracargo: 'Contracargo', rechazos: 'Rechazo', ajustes: 'Ajuste' };
+const pct = n => n == null || isNaN(n) ? '—' : fmt(n, 2) + '%';
+function dpRango() {
+  if (!$('dp-desde').value) { const h = new Date(), y = h.getFullYear(), m = h.getMonth();
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    $('dp-desde').value = iso(new Date(y, m, 1)); $('dp-hasta').value = iso(new Date(y, m + 1, 0)); }
+  return { desde: $('dp-desde').value, hasta: $('dp-hasta').value };
+}
+async function cargarDatapos() {
+  const r = dpRango();
+  $('dp-res').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  const j = await api('/api/datapos/resumen' + qs(r));
+  if (!j.ok) return $('dp-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  const s = j.ultima_sync;
+  $('dp-sync-info').innerHTML = s ? `Última actualización: ${esc(new Date(s.fin || s.inicio).toLocaleString('es-AR'))} (${s.origen === 'cron' ? 'automática' : 'manual'})` +
+    (s.ok === false ? ` · <span style="color:var(--dn)">falló: ${esc(s.error || '')}</span>` : s.ok == null ? ' · en curso' : '') : 'Todavía no se trajo nada de DATAPOS.';
+  const P = j.por_procesadora || [], I = j.impuestos || {}, sum = (l, k) => l.reduce((a, x) => a + (+x[k] || 0), 0);
+  const fac = sum(P, 'facturado'), des = sum(P, 'descontado'), acr = sum(P, 'acreditado'), aAcr = sum(j.a_acreditar || [], 'importe');
+  const iibb = (+I.ret_iibb || 0) + (+I.per_iibb || 0);
+  const filaImp = (t, v, nota) => +v ? `<tr><td>${t}${nota ? ` <small class="mu">${nota}</small>` : ''}</td><td class="r">${pesos(+v)}</td></tr>` : '';
+  const impFilas = [filaImp('IVA sobre aranceles', I.iva, 'crédito fiscal'), filaImp('Percepciones de IVA', I.per_iva, 'computables'),
+    filaImp('Retenciones de IVA', I.ret_iva), filaImp('Retenciones de IIBB', I.ret_iibb, 'pago a cuenta'), filaImp('Percepciones de IIBB', I.per_iibb),
+    filaImp('Retenciones de Ganancias', I.ret_ganancias), filaImp('Percepciones de Ganancias', I.per_ganancias),
+    filaImp('Otros impuestos', I.impuesto_otros, 'ej. débitos y créditos'), filaImp('Otras retenciones y percepciones', (+I.ret_otros || 0) + (+I.per_otros || 0))].join('');
+  $('dp-res').innerHTML = `
+   <div class="ctrl">
+    <div><small>Facturado</small><b>${pesos(fac)}</b></div>
+    <div class="${fac && des / fac > 0.04 ? 'wa' : ''}"><small>Descontado (aranceles, impuestos y retenciones)</small><b>${pesos(des)} <small class="mu">${fac ? pct(100 * des / fac) : ''}</small></b></div>
+    <div class="ok"><small>Acreditado</small><b>${pesos(acr)}</b></div>
+    <div><small>Falta acreditar (desde mañana)</small><b>${pesos(aAcr)}</b></div>
+    <div><small>Retenciones y percepciones de IIBB</small><b>${pesos(iibb)}</b></div>
+   </div>
+   <h3>Costo de cobrar, por procesadora</h3>
+   <div class="tbl"><table><thead><tr><th>Procesadora</th><th class="r">Liq.</th><th class="r">Facturado</th><th class="r">Arancel</th><th class="r">% arancel</th><th class="r">Impuestos</th><th class="r">Cuotas y otros</th><th class="r">% desc.</th><th class="r">Acreditado</th></tr></thead><tbody>
+   ${P.map(x => `<tr><td>${esc(DP_MARCA[x.marca] || x.marca)}</td><td class="r">${x.liquidaciones}</td><td class="r">${pesos(+x.facturado)}</td><td class="r">${pesos(+x.arancel)}</td>
+     <td class="r"><b>${pct(+x.pct_arancel)}</b></td><td class="r">${pesos(+x.impuestos)}</td><td class="r">${pesos((+x.cuotas || 0) + (+x.otros || 0))}</td>
+     <td class="r">${pct(+x.pct_descontado)}</td><td class="r">${pesos(+x.acreditado)}</td></tr>`).join('') || '<tr><td colspan="9" class="mu">Sin liquidaciones en el período</td></tr>'}
+   </tbody></table></div>
+   <div class="row" style="align-items:flex-start;gap:24px">
+    <div style="flex:1;min-width:280px"><h3>Impuestos del período <small class="mu">(para el estudio)</small></h3>
+     <table><tbody>${impFilas || '<tr><td class="mu">Sin impuestos en el período</td></tr>'}</tbody></table>
+     ${(j.iibb_por_concepto || []).length ? `<h3>IIBB por concepto</h3><table><tbody>${j.iibb_por_concepto.map(x => `<tr><td>${esc(x.concepto)}</td><td class="r">${pesos(+x.importe)}</td></tr>`).join('')}</tbody></table>` : ''}</div>
+    <div style="flex:1;min-width:240px"><h3>Falta acreditar</h3>
+     <table><thead><tr><th>Día</th><th class="r">Importe</th></tr></thead><tbody>
+     ${(j.a_acreditar || []).map(x => `<tr><td>${fdia(x.fecha)}</td><td class="r">${pesos(+x.importe)}</td></tr>`).join('') || '<tr><td colspan="2" class="mu">Nada pendiente informado</td></tr>'}
+     </tbody></table></div>
+   </div>
+   <h3><cpn-i n="alerta" t></cpn-i>Alertas</h3>
+   <div class="tbl"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Procesadora</th><th>Liq. / comprobante</th><th class="r">Facturado</th><th class="r">Importe</th><th class="r">%</th></tr></thead><tbody>
+   ${(j.alertas || []).map(a => `<tr><td>${fdia(a.fecha)}</td><td><span class="pill ${a.tipo === 'descuento_alto' || a.tipo === 'contracargo' ? 'dn' : 'wa'}">${esc(DP_ALERTA[a.tipo] || a.tipo)}</span></td>
+     <td>${esc(DP_MARCA[a.marca] || a.marca || '')}${a.tarjeta ? ` <small class="mu">${esc(a.tarjeta)}</small>` : ''}</td><td>${esc(a.numero || '')}</td>
+     <td class="r">${a.facturado == null ? '' : pesos(+a.facturado)}</td><td class="r">${pesos(+a.importe)}</td><td class="r">${a.pct == null ? '' : pct(+a.pct)}</td></tr>`).join('') || '<tr><td colspan="7" class="mu">Sin alertas en el período</td></tr>'}
+   </tbody></table></div>
+   <p class="mu" style="font-size:11.5px">Descuento alto: la liquidación descontó más del 8% de lo facturado. Devoluciones y contracargos: los informa la procesadora y se descuentan de lo que se acredita.</p>
+   <h3>Calendario: vendido y acreditado por día <small class="mu">(lo que viene está en «Falta acreditar»)</small></h3>
+   <table><thead><tr><th>Día</th><th class="r">Vendido</th><th class="r">Acreditado</th></tr></thead><tbody>
+   ${(j.calendario || []).filter(d => (+d.vendido || +d.acreditado) && String(d.fecha) <= String((INI || {}).hoy || '9999')).reverse().map(d => `<tr><td>${fdia(d.fecha)}</td><td class="r">${pesos(+d.vendido)}</td><td class="r">${pesos(+d.acreditado)}</td></tr>`).join('') || '<tr><td colspan="3" class="mu">Sin datos</td></tr>'}
+   </tbody></table>`;
+}
+$('dp-ver').onclick = cargarDatapos;
+$('dp-sync').onclick = async () => {
+  const b = $('dp-sync'); b.disabled = true; const t = b.innerHTML; b.innerHTML = '<span class="spin"></span> Trayendo de DATAPOS…';
+  try { const j = await api('/api/datapos/sincronizar', {});
+    if (!j.ok) return toast(j.error || 'No se pudo actualizar');
+    const c = j.cantidades || {}; toast(`Listo: ${c.liquidaciones || 0} liquidaciones y ${c.operaciones || 0} ventas actualizadas`); cargarDatapos();
+  } finally { b.disabled = false; b.innerHTML = t; }
+};
 
 // ================= ASISTENTE (chat) =================
 // Se le puede consultar con capturas, PDF o Excel. Si no puede resolverlo, arma el mail al estudio (ventana emergente) y el usuario lo envía.
