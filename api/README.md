@@ -22,6 +22,7 @@ Se despliega solo (Workers Builds) cada vez que cambia esta carpeta en `main`.
 | /api/ia/analizar | POST | sí (reportes) — body: `{ instruccion, texto }` o `{ instruccion, datos }` |
 | /api/indicadores | GET | sí (reportes) — `?anio&mes`: pesos constantes (IPC), liquidez de corto plazo, punto de equilibrio en m³ y datos faltantes |
 | /api/ayuda | POST | sí — Ayuda del estudio: `{ consulta, origen: ia/manual, pregunta_ia?, vista?, email? }`. Sale desde SMTP_USER a los auditores con mail confirmado, con Reply-To del usuario |
+| /api/reclamo | POST | sí — Mail al estudio que sale del chat del asistente cuando la IA no pudo resolver la consulta (la IA responde con `derivar` y el usuario revisa y envía): `{ descripcion, seccion?, historial?, adjuntos?: [{nombre, tipo, datos (base64), texto? (Excel en CSV)}] }`. Hasta 5 archivos de 5 MB, 15 MB en total (PNG/JPG/WebP, PDF, Excel). La IA resume la charla y sale con los adjuntos a `RECLAMOS_MAIL` (variable del Worker; si no está, pablonahuelch@hotmail.com) con número OBS-AAAAMMDD-XXXX. `/api/ia/operario` también acepta `adjuntos` (capturas, PDF o Excel que mira la IA) |
 
 ## Módulo de carga de datos, parámetros y usuarios
 
@@ -54,6 +55,7 @@ Operario: carga y ve lo suyo. Auditor: además revisa, define parámetros y gest
 
 ## Asistente IA del tablero
 - Servidor: `api/ia.js` (modelo fijo `claude-haiku-5-5`) + `api/panel-contexto.js` (arma los datos de los paneles e indicadores ya calculados).
+- Asistente de carga (operarios): `api/ia-carga.js` + `api/manual-carga.js` (manual de cada sección de `carga-ia.html`: actualizarlo cuando cambie una pantalla).
 - Frontend: `web/asistente.js`, se agrega a `panel.html` con `<script src="asistente.js" charset="utf-8" defer></script>`.
 
 ## Indicadores de gestión (`db/06_indicadores.sql`)

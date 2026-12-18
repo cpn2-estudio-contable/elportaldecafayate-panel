@@ -4,6 +4,7 @@ import { armarContexto } from './panel-contexto.js';
 import { leerCierrePDF, leerBancoExcel, limpiarFilas, asistenteOperario, MAX_PDF_BYTES } from './ia-carga.js';
 import { leerFormatoBanco } from './banco-formatos.js';
 import { sincronizar, dataposConfigurado, DataposError } from './datapos.js';
+import { redactarReclamo, enviarReclamo, limpiarAdjuntos, limpiarChat, numeroReclamo } from './reclamos.js';
 // API · El Portal de Cafayate (CPN²)
 // Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), ANTHROPIC_API_KEY (IA, ver ia.js),
 // DATAPOS_API_KEY/DATAPOS_API_SECRET (API de DATAPOS, ver datapos.js).
@@ -210,6 +211,12 @@ async function sincronizarDatapos(env, origen, p = {}) {
   }
 }
 
+// mail confirmado del usuario (para el Reply-To de reclamos y consultas)
+async function mailDe(env, u) {
+  const [fila] = await sql(env, 'SELECT email FROM usuarios WHERE id = $1 AND email_verificado', [u.id]);
+  return fila && MAIL_OK.test(fila.email) ? fila.email : '';
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
@@ -309,6 +316,33 @@ export default {
         }
       }
 
+      // ---------- Observación al estudio: sale del chat cuando la IA no pudo resolverlo. La IA resume la charla y sale por mail con los adjuntos ----------
+      if (p === '/api/reclamo' && req.method === 'POST') {
+        if (!mailOn(env)) return resp(req, { ok: false, error: 'El envío por mail no está activo. Escribinos por WhatsApp.' }, 503);
+        if (!(await dentroDelLimite(env, [u.id != null && `reclamo:u:${u.id}`, ip && `reclamo:ip:${ip}`])))
+          return resp(req, { ok: false, error: 'Mandaste varias observaciones seguidas. Esperá un minuto y probá de nuevo.' }, 429);
+        const b = await body(req);
+        const descripcion = String(b.descripcion || '').trim();
+        if (descripcion.length < 5) return resp(req, { ok: false, error: 'Contá en pocas palabras qué pasó' }, 400);
+        if (descripcion.length > 4000) return resp(req, { ok: false, error: 'La descripción supera 4000 caracteres' }, 413);
+        const { adjuntos, error } = limpiarAdjuntos(b.adjuntos);
+        if (error) return resp(req, { ok: false, error }, 400);
+        const seccion = String(b.seccion || '').replace(/[^\p{L} ,.-]/gu, '').slice(0, 60);
+        const chat = limpiarChat(b.historial, 20);
+        const mailUsuario = await mailDe(env, u);
+        let redaccion = null;
+        try { redaccion = await redactarReclamo(env, { descripcion, adjuntos, seccion, chat }); }
+        catch (e) { console.error('Observación: la IA no pudo redactarla, sale el texto original', e && e.message); }
+        const numero = numeroReclamo();
+        try {
+          await enviarReclamo(env, { numero, u, mailUsuario, descripcion, redaccion, adjuntos, seccion, chat });
+          return resp(req, { ok: true, numero, redaccion, responder_a: mailUsuario });
+        } catch (e) {
+          console.error('Error enviando observación', e && e.message);
+          return resp(req, { ok: false, error: 'No pudimos enviar la observación. Probá de nuevo o escribinos por WhatsApp.' }, 502);
+        }
+      }
+
       // ---------- carga de datos, parámetros y usuarios ----------
       // Cada ruta llama a una función de la base que recibe (token, datos) y controla ella misma el permiso.
       const ruta = RUTAS[req.method + ' ' + p];
@@ -351,12 +385,22 @@ export default {
           if (!inicio || !inicio.ok) return resp(req, inicio || { ok: false, error: 'Sin respuesta' }, 403);
 
           if (p === '/api/ia/operario') {
-            const q = String(b.q || '').trim();
+            const { adjuntos, error } = limpiarAdjuntos(b.adjuntos);
+            if (error) return resp(req, { ok: false, error }, 400);
+            const q = String(b.q || '').trim() || (adjuntos.length ? 'Te adjunto esto, ¿me ayudás?' : '');
             if (!q) return resp(req, { ok: false, error: 'Escribí una pregunta' }, 400);
             if (q.length > MAX_INSTRUCCION) return resp(req, { ok: false, error: `La pregunta supera ${MAX_INSTRUCCION} caracteres` }, 413);
             const { usuario: _, ...estado } = inicio;
-            const r = await asistenteOperario(env, estado, b.historial, q, u.nombre);
-            return resp(req, { ok: true, a: r.respuesta, truncada: r.truncada });
+            const secciones = (Array.isArray(b.secciones) ? b.secciones : []).slice(0, 15).map(x => String(x || '').replace(/[^\p{L} ,.-]/gu, '').slice(0, 40)).filter(Boolean);
+            const r = await asistenteOperario(env, estado, b.historial, q, u.nombre, adjuntos, String(b.seccion || '').slice(0, 60), secciones);
+            // si no pudo resolverlo, la IA agrega "DERIVAR: ..." -> el navegador arma el mail al estudio y el usuario lo confirma
+            let a = r.respuesta, derivar = null;
+            const m = a.match(/^\s*DERIVAR:\s*(.+)$/m);
+            if (m) {
+              a = (a.slice(0, m.index) + a.slice(m.index + m[0].length)).replace(/\n{3,}/g, '\n\n').trim();
+              derivar = m[1].trim().slice(0, 2000);
+            }
+            return resp(req, { ok: true, a, truncada: r.truncada, derivar, mail: mailOn(env) });
           }
 
           const nombre = String(b.nombre || '').replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120);
