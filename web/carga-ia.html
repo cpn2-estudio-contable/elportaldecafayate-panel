@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icono-180.png"><link rel="icon" type="image/png" href="icono-192.png">
 <style>
-:root{--bg:#f4f5f7;--pn:#fff;--bd:#e8e9ee;--tx:#111322;--mu:#7a7f8c;--ac:#5b4ee6;--up:#16a34a;--dn:#e5484d;--wn:#b45309;--wa:#b45309;--soft:#f1f0ff;--mono:ui-monospace,'JetBrains Mono',Menlo,monospace}
+:root{--bg:#f4f5f7;--pn:#fff;--bd:#e8e9ee;--tx:#111322;--mu:#5b6170;--ac:#5b4ee6;--up:#15803d;--dn:#b91c1c;--wn:#b45309;--wa:#b45309;--soft:#f1f0ff;--mono:ui-monospace,'JetBrains Mono',Menlo,monospace}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 Inter,system-ui,sans-serif}
@@ -53,6 +53,9 @@ label.drop small{color:var(--mu);font-size:12px}
 .fld label{font-size:12px;color:var(--mu)}
 input,select,textarea{border:1px solid var(--bd);border-radius:10px;padding:9px 11px;background:#fff;min-width:0;font-size:13.5px}
 td input,td select{padding:7px 9px;border-radius:8px;font-size:13px}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.legal-nav{margin-top:auto;padding:14px 8px 4px;font-size:11px;color:var(--mu)}.legal-nav a{color:var(--mu)}
+.ia-aviso{font-size:10.5px;color:var(--mu);margin:6px 2px 0}
 input:focus,select:focus,textarea:focus{outline:2px solid #c9c4fa;border-color:var(--ac)}
 input.num{text-align:right;font-variant-numeric:tabular-nums}
 .chg{background:#fff8e6!important;border-color:#f5c86b!important}
@@ -195,6 +198,7 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
  <button class="nv tab" data-tab="revision" hidden><cpn-i n="revision" t></cpn-i>Revisión<span class="n" id="n-rev" hidden></span></button>
  <div class="grp" data-solo-aud hidden>Auditor</div>
  <a class="nv" href="panel.html" data-adm data-solo-aud hidden><cpn-i n="barras" t></cpn-i><span>Administración<small>Tablero · revisión · configuración</small></span></a>
+ <div class="legal-nav"><a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> · <a href="terminos.html" target="_blank" rel="noopener">Términos</a></div>
 </aside>
 
 <div class="main">
@@ -462,6 +466,7 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
     <div class="ask"><button class="clip" id="a-clip" title="Adjuntar captura, PDF o Excel (también podés pegar una captura con Ctrl+V)" aria-label="Adjuntar">📎</button>
      <textarea id="a-q" placeholder="Preguntale al asistente… (podés pegar una captura)" maxlength="2000"></textarea><button class="btn" id="a-env">Enviar</button>
      <input type="file" id="a-file" accept="image/png,image/jpeg,image/webp,application/pdf,.xls,.xlsx,.csv" multiple hidden></div>
+    <p class="ia-aviso">Lo que adjuntás lo lee la IA (Anthropic) y el archivo no se guarda. Subí solo lo necesario. <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p>
    </div>
   </div>
  </aside>
@@ -667,7 +672,7 @@ function set(o, p, v) { const k = p.split('.'); const u = k.pop(); k.reduce((a, 
 function pintarCierre() {
   const turnos = INI.turnos.map(t => ({ v: t, t })), prods = INI.productos.map(p => ({ v: p.id, t: p.nombre }));
   const medios = [...new Set([...INI.medios_pago.filter(m => !/cuenta corriente/i.test(m)), 'Otro', ...C.cobros.map(c => c.medio)])].filter(Boolean).map(m => ({ v: m, t: m }));
-  const fila = (lista, i, celdas) => `<tr>${celdas}<td><button class="x" data-del="${lista}.${i}" title="Quitar">✕</button></td></tr>`;
+  const fila = (lista, i, celdas) => `<tr>${celdas}<td><button class="x" data-del="${lista}.${i}" title="Quitar" aria-label="Quitar">✕</button></td></tr>`;
   const conf = { alta: 'ok', media: 'wa', baja: 'dn' }[C.confianza] || 'mu';
   const fh = t => t ? `${fdia(t)} ${String(t).slice(11, 16)}` : '—';
   const surt = surtidoresPorProducto();
@@ -928,7 +933,7 @@ function pintarBanco() {
        <td style="width:70px"><input class="num" data-g="${di}.${gi}.cantidad" value="${g.cantidad}"></td>
        <td style="width:150px"><input class="num" data-g="${di}.${gi}.creditos" value="${String(g.creditos).replace('.', ',')}"></td>
        <td style="width:150px"><input class="num" data-g="${di}.${gi}.debitos" value="${String(g.debitos).replace('.', ',')}"></td>
-       <td><button class="x" data-gdel="${di}.${gi}">✕</button></td></tr>`).join('')}
+       <td><button class="x" data-gdel="${di}.${gi}" title="Quitar" aria-label="Quitar">✕</button></td></tr>`).join('')}
      </tbody><tfoot><tr><td><button class="btn sec sm" data-gadd="${di}">+ Agregar grupo</button></td><td></td><td></td><td class="r" id="tc-${di}"></td><td class="r" id="td-${di}"></td><td></td></tr></tfoot></table></details>`).join('')}
    <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" id="b-reemp"> Si marqué un día que ya estaba cargado, reemplazarlo</label>
    <div class="row" style="justify-content:flex-end"><button class="btn dn" id="b-desc">Descartar</button><button class="btn" id="b-conf">Confirmar días marcados</button></div><div id="b-msg"></div>`;
@@ -1058,7 +1063,7 @@ function pintarManualBanco() {
       <td style="min-width:240px"><input style="width:100%" data-m="${i}.detalle" value="${esc(r.detalle)}" maxlength="150"></td><td style="width:130px"><input data-m="${i}.comprobante" value="${esc(r.comprobante)}" maxlength="40"></td>
       <td style="width:150px"><input class="num" inputmode="decimal" data-m="${i}.importe" value="${r.importe == null ? '' : String(r.importe).replace('.', ',')}"></td>
       <td style="width:150px"><input class="num" inputmode="decimal" data-m="${i}.saldo" value="${r.saldo == null ? '' : String(r.saldo).replace('.', ',')}"></td>
-      <td><button class="x" data-mdel="${i}" title="Quitar">✕</button></td></tr>`).join('')}
+      <td><button class="x" data-mdel="${i}" title="Quitar" aria-label="Quitar">✕</button></td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="4"><button class="btn sec sm" id="bm-add">+ Agregar movimiento</button></td><td class="r" id="bm-tot"></td><td></td><td></td></tr></tfoot></table>
     <div class="ctrl" id="bm-ctrl"></div>
     <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn dn" id="bm-no">Descartar</button><button class="btn" id="bm-ok">Guardar y conciliar</button></div><div id="bm-msg"></div>`;
@@ -1156,7 +1161,7 @@ async function cargarConc() {
     `</tbody><tfoot><tr><td>Total</td><td class="r">${pesos(sum('qr_neto'))}</td><td class="r">${pesos(sum('qr_bruto'))}</td><td class="r">${pesos(sum('qr_bruto') - sum('qr_neto'))}</td>
       <td class="r">${pesos(sum('tarjetas'))}</td><td class="r">${pesos(sum('vendido_qr'))}</td><td class="r">${pesos(sum('vendido_tarjeta'))}</td></tr></tfoot></table></div>`;
   if (j.revisados.length) h += `<h3>Explicados a mano</h3><table><tbody>` + j.revisados.map(r => `<tr><td>${fdia(r.fecha)}</td><td>${esc(r.concepto)}</td><td class="r">${pesos(r.importe)}</td>
-      <td>${esc(r.nota || '')} <small class="mu">· ${esc(r.por || '')}</small></td><td><button class="x" title="Volver a pendiente" data-pen="${r.id}">↺</button></td></tr>`).join('') + '</tbody></table>';
+      <td>${esc(r.nota || '')} <small class="mu">· ${esc(r.por || '')}</small></td><td><button class="x" title="Volver a pendiente" aria-label="Volver a pendiente" data-pen="${r.id}">↺</button></td></tr>`).join('') + '</tbody></table>';
   $('bc-res').innerHTML = h;
   const B2 = $('bc-res'), hecho = r => { toast(r.ok ? 'Listo' : r.error || 'No se pudo'); if (r.ok) cargarConc(); };
   B2.querySelectorAll('[data-cob]').forEach(b => b.onclick = async () => {
@@ -1278,7 +1283,7 @@ async function verCuenta(id, c) {
     <table><thead><tr><th>Fecha</th><th>Turno</th><th>Movimiento</th><th class="r">Remitos</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th><th></th></tr></thead><tbody>
     ${j.movimientos.map(m => `<tr><td>${fdia(m.fecha)}</td><td>${esc(m.turno || '')}</td><td>${m.tipo === 'cobranza' ? 'Cobranza' : 'Remitos del turno'}<span class="mu"> ${esc(m.detalle || '')}</span></td>
       <td class="r">${m.remitos ?? ''}</td><td class="r">${Number(m.debe) ? pesos(m.debe) : ''}</td><td class="r">${Number(m.haber) ? pesos(m.haber) : ''}</td><td class="r"><b>${pesos(m.saldo)}</b></td>
-      <td>${m.cobranza_id ? `<button class="x" data-anu="${m.cobranza_id}" title="Anular cobranza">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="mu">Sin movimientos</td></tr>'}
+      <td>${m.cobranza_id ? `<button class="x" data-anu="${m.cobranza_id}" title="Anular cobranza" aria-label="Anular cobranza">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="mu">Sin movimientos</td></tr>'}
     </tbody></table>
     <div class="row" style="margin-top:10px">
      <div class="fld"><label>Fecha de cobro</label><input type="date" id="cb-fecha" value="${INI.hoy}" max="${INI.hoy}"></div>
@@ -1382,7 +1387,7 @@ async function sumarA(lista, files, max, pintar) {
   pintar();
 }
 const chip = (a, i, quitar) => `<div title="${esc(a.nombre)}">${a.url ? `<img src="${a.url}" alt="">` : `<span class="ic">${a.tipo === 'application/pdf' ? 'PDF' : 'XLS'}</span>`}
-  <span>${esc(a.nombre)}</span>${quitar ? `<button data-q="${i}" title="Quitar">✕</button>` : ''}</div>`;
+  <span>${esc(a.nombre)}</span>${quitar ? `<button data-q="${i}" title="Quitar" aria-label="Quitar adjunto">✕</button>` : ''}</div>`;
 function pintarPend() {
   $('a-adj').innerHTML = PEND.map((a, i) => chip(a, i, true)).join('');
   $('a-adj').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { PEND.splice(+b.dataset.q, 1); pintarPend(); });
@@ -1570,7 +1575,7 @@ async function cargarCaja() {
       <td>${esc([m.concepto, m.cliente, m.tercero, m.playero, m.comprobante].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · '))}</td>
       <td class="r">${m.importe > 0 ? pesos(m.importe) : ''}</td><td class="r">${m.importe < 0 ? pesos(-m.importe) : ''}</td>
       ${f.lleva_saldo ? `<td class="r">${m.estado === 'anulado' ? '' : pesos(m.saldo)}</td>` : ''}<td>${esc(m.autor || '')}</td>
-      <td>${m.puede_anular ? `<button class="x" title="Anular" data-anular="${m.id}">✕</button>` : ''}</td></tr>`).join('') + '</tbody></table></div>';
+      <td>${m.puede_anular ? `<button class="x" title="Anular" aria-label="Anular" data-anular="${m.id}">✕</button>` : ''}</td></tr>`).join('') + '</tbody></table></div>';
   $('k-libro').querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
     const motivo = prompt('¿Por qué se anula este movimiento?'); if (!motivo) return;
     const r = await api('/api/carga/anular', { id: +b.dataset.anular, motivo });

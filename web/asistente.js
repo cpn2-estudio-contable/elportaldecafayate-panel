@@ -44,11 +44,13 @@
   .ia-sug button{border:1px solid #d9d5ff;background:#f1f0ff;color:#5b4ee6;border-radius:999px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
   .ia-in{display:flex;gap:8px;padding:10px;border-top:1px solid #e8e9ee;background:#fff}
   .ia-in textarea{flex:1;resize:none;border:1px solid #e8e9ee;border-radius:10px;padding:9px 10px;font:inherit;max-height:120px;outline:0}
+  .ia-box button:focus-visible,.ia-fab:focus-visible{outline:2px solid #5b4ee6;outline-offset:2px}
+  .ia-pie a{color:inherit}
   .ia-in textarea:focus{border-color:#5b4ee6;box-shadow:0 0 0 3px #ece9ff}
   .ia-in button{border:0;background:#5b4ee6;color:#fff;border-radius:10px;padding:0 14px;cursor:pointer;font:inherit;font-weight:600}
   .ia-in button:disabled{opacity:.5;cursor:wait}
-  .ia-pie{font-size:10.5px;color:#7a7f8c;text-align:center;padding:0 10px 8px;background:#fff}
-  .ia-dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#7a7f8c;animation:iab 1s infinite}
+  .ia-pie{font-size:10.5px;color:#5b6170;text-align:center;padding:0 10px 8px;background:#fff}
+  .ia-dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#5b6170;animation:iab 1s infinite}
   .ia-dots span:nth-child(2){animation-delay:.15s}.ia-dots span:nth-child(3){animation-delay:.3s}
   @keyframes iab{0%,80%,100%{opacity:.25}40%{opacity:1}}`;
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
@@ -59,8 +61,8 @@
       <button type="button" data-x="nuevo" title="Empezar una conversación nueva">Nueva</button>
       <button type="button" data-x="cerrar" aria-label="Cerrar">✕</button></div>
     <div class="ia-msgs"></div><div class="ia-sug"></div>
-    <form class="ia-in"><textarea rows="1" maxlength="2000" placeholder="Preguntá sobre tus números…"></textarea><button>Enviar</button></form>
-    <div class="ia-pie">Respuestas generadas con IA a partir de los datos del tablero. Ante dudas, consultá al estudio.</div>`;
+    <form class="ia-in"><textarea rows="1" maxlength="2000" aria-label="Pregunta para el asistente" placeholder="Preguntá sobre tus números…"></textarea><button>Enviar</button></form>
+    <div class="ia-pie">Respuestas generadas con IA a partir de los datos del tablero. Ante dudas, consultá al estudio. <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></div>`;
   const fab = Object.assign(document.createElement('button'), { className: 'ia-fab', type: 'button', innerHTML: '✦ Asistente IA' });
   document.body.append(box, fab);
   const msgs = box.querySelector('.ia-msgs'), sug = box.querySelector('.ia-sug'),
