@@ -193,10 +193,23 @@ BEGIN
              round(100 * sum(total_descontado) / nullif(sum(total_facturado), 0), 2) pct_descontado
         FROM datapos_liquidaciones WHERE fecha BETWEEN v_desde AND v_hasta GROUP BY marca) x),
     -- impuestos, retenciones y percepciones del período (para el estudio)
-    'impuestos', (SELECT jsonb_build_object('iva', sum(iva), 'impuesto_otros', sum(impuesto_otros), 'ret_iva', sum(ret_iva),
-             'ret_iibb', sum(ret_iibb), 'ret_ganancias', sum(ret_ganancias), 'ret_otros', sum(ret_otros), 'per_iva', sum(per_iva),
-             'per_iibb', sum(per_iibb), 'per_ganancias', sum(per_ganancias), 'per_otros', sum(per_otros))
-        FROM datapos_impuestos WHERE fecha BETWEEN v_desde AND v_hasta),
+    -- se suma el detalle de cada liquidación: la API deja en 0 las columnas ret_iibb/ret_otros aunque haya SIRTAC
+    'impuestos', (SELECT jsonb_object_agg(k, v) FROM (
+      SELECT k, sum(importe) v FROM (
+        SELECT CASE WHEN d->>'tipo' ILIKE 'IMP%' THEN CASE WHEN d->>'motivo' ILIKE 'IVA' THEN 'iva' ELSE 'impuesto_otros' END
+                    ELSE CASE WHEN d->>'tipo' ILIKE 'RET%' THEN 'ret_' ELSE 'per_' END
+                         || CASE WHEN d->>'motivo' ILIKE 'IVA' THEN 'iva' WHEN d->>'motivo' ILIKE '%IIBB%' THEN 'iibb'
+                                 WHEN d->>'motivo' ILIKE 'GANANCIA%' THEN 'ganancias' ELSE 'otros' END END k,
+               nullif(replace(d->>'importe', ',', ''), '')::numeric importe
+          FROM datapos_impuestos i,
+               jsonb_array_elements(CASE WHEN jsonb_typeof(i.detalle) = 'array' THEN i.detalle ELSE '[]' END) d
+         WHERE i.fecha BETWEEN v_desde AND v_hasta
+        UNION ALL  -- liquidaciones sin detalle: columnas resumen
+        SELECT x.k, x.v FROM datapos_impuestos i, LATERAL (VALUES ('iva', i.iva), ('impuesto_otros', i.impuesto_otros),
+               ('ret_iva', i.ret_iva), ('ret_iibb', i.ret_iibb), ('ret_ganancias', i.ret_ganancias), ('ret_otros', i.ret_otros),
+               ('per_iva', i.per_iva), ('per_iibb', i.per_iibb), ('per_ganancias', i.per_ganancias), ('per_otros', i.per_otros)) x(k, v)
+         WHERE i.fecha BETWEEN v_desde AND v_hasta AND jsonb_typeof(i.detalle) IS DISTINCT FROM 'array'
+      ) t GROUP BY k) s),
     'iibb_por_concepto', (SELECT coalesce(jsonb_agg(x ORDER BY x.importe DESC), '[]') FROM (
       SELECT d->>'descripcion' concepto, sum(nullif(replace(d->>'importe', ',', ''), '')::numeric) importe
         FROM datapos_impuestos i, jsonb_array_elements(coalesce(i.detalle, '[]')) d
