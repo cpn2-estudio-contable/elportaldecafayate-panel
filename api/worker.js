@@ -282,7 +282,7 @@ export default {
         }
       }
 
-      // ---------- Observación (la plataforma falla o tomó un dato mal): la IA la redacta con capturas, PDF o Excel y sale por mail ----------
+      // ---------- Observación al estudio: sale del chat cuando la IA no pudo resolverlo. La IA resume la charla y sale por mail con los adjuntos ----------
       if (p === '/api/reclamo' && req.method === 'POST') {
         if (!mailOn(env)) return resp(req, { ok: false, error: 'El envío por mail no está activo. Escribinos por WhatsApp.' }, 503);
         if (!(await dentroDelLimite(env, [u.id != null && `reclamo:u:${u.id}`, ip && `reclamo:ip:${ip}`])))
@@ -294,15 +294,14 @@ export default {
         const { adjuntos, error } = limpiarAdjuntos(b.adjuntos);
         if (error) return resp(req, { ok: false, error }, 400);
         const seccion = String(b.seccion || '').replace(/[^\p{L} ,.-]/gu, '').slice(0, 60);
-        const chat = limpiarChat(b.historial);
-        const tipoFalla = ['falla', 'dato', 'otra'].includes(b.tipo_falla) ? b.tipo_falla : 'otra';
+        const chat = limpiarChat(b.historial, 20);
         const mailUsuario = await mailDe(env, u);
         let redaccion = null;
-        try { redaccion = await redactarReclamo(env, { descripcion, adjuntos, seccion, chat, tipoFalla }); }
+        try { redaccion = await redactarReclamo(env, { descripcion, adjuntos, seccion, chat }); }
         catch (e) { console.error('Observación: la IA no pudo redactarla, sale el texto original', e && e.message); }
         const numero = numeroReclamo();
         try {
-          await enviarReclamo(env, { numero, tipo: 'reclamo', u, mailUsuario, descripcion, redaccion, adjuntos, seccion, chat, tipoFalla });
+          await enviarReclamo(env, { numero, u, mailUsuario, descripcion, redaccion, adjuntos, seccion, chat });
           return resp(req, { ok: true, numero, redaccion, responder_a: mailUsuario });
         } catch (e) {
           console.error('Error enviando observación', e && e.message);
@@ -352,27 +351,21 @@ export default {
           if (!inicio || !inicio.ok) return resp(req, inicio || { ok: false, error: 'Sin respuesta' }, 403);
 
           if (p === '/api/ia/operario') {
-            const q = String(b.q || '').trim();
+            const { adjuntos, error } = limpiarAdjuntos(b.adjuntos);
+            if (error) return resp(req, { ok: false, error }, 400);
+            const q = String(b.q || '').trim() || (adjuntos.length ? 'Te adjunto esto, ¿me ayudás?' : '');
             if (!q) return resp(req, { ok: false, error: 'Escribí una pregunta' }, 400);
             if (q.length > MAX_INSTRUCCION) return resp(req, { ok: false, error: `La pregunta supera ${MAX_INSTRUCCION} caracteres` }, 413);
             const { usuario: _, ...estado } = inicio;
-            const r = await asistenteOperario(env, estado, b.historial, q, u.nombre);
-            // si no pudo responder, la IA agrega "DERIVAR: ..." y la consulta sale sola por mail a quien hace el seguimiento
-            let a = r.respuesta, derivada = null;
+            const r = await asistenteOperario(env, estado, b.historial, q, u.nombre, adjuntos, String(b.seccion || '').slice(0, 60));
+            // si no pudo resolverlo, la IA agrega "DERIVAR: ..." -> el navegador arma el mail al estudio y el usuario lo confirma
+            let a = r.respuesta, derivar = null;
             const m = a.match(/^\s*DERIVAR:\s*(.+)$/m);
             if (m) {
               a = (a.slice(0, m.index) + a.slice(m.index + m[0].length)).replace(/\n{3,}/g, '\n\n').trim();
-              if (mailOn(env)) {
-                const numero = numeroReclamo(), mailUsuario = await mailDe(env, u);
-                try {
-                  await enviarReclamo(env, { numero, tipo: 'consulta', u, mailUsuario, descripcion: q,
-                    redaccion: { asunto: m[1].trim().slice(0, 120), resumen: m[1].trim().slice(0, 1000), seccion: String(b.seccion || '').slice(0, 60) },
-                    chat: limpiarChat([...(Array.isArray(b.historial) ? b.historial : []), { rol: 'usuario', texto: q }, { rol: 'asistente', texto: a }]) });
-                  derivada = { numero, responder_a: mailUsuario };
-                } catch (e) { console.error('Error derivando consulta', e && e.message); }
-              }
+              derivar = m[1].trim().slice(0, 2000);
             }
-            return resp(req, { ok: true, a, truncada: r.truncada, derivada });
+            return resp(req, { ok: true, a, truncada: r.truncada, derivar, mail: mailOn(env) });
           }
 
           const nombre = String(b.nombre || '').replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120);

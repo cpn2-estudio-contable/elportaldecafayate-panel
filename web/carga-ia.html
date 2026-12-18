@@ -106,20 +106,24 @@ body.asis-on .asis{transform:none;opacity:1;visibility:visible;transition:transf
 .asis-top div{flex:1;min-width:0}.asis-top b{font-size:14px;display:block}.asis-top small{display:block;color:var(--mu);font-size:11px}
 .ib{border:1px solid var(--bd);background:#fff;border-radius:9px;width:32px;height:32px;display:grid;place-items:center;cursor:pointer;color:#3a3f4b;font-size:17px;line-height:1;flex-shrink:0}
 .ib:hover{border-color:var(--ac);color:var(--ac)}
-.asis-tabs{display:flex;gap:4px;padding:8px 12px 0}
-.asis-tabs button{flex:1;border:0;background:none;padding:8px 6px;border-radius:9px 9px 0 0;cursor:pointer;color:var(--mu);font-size:12.5px;border-bottom:2px solid transparent}
-.asis-tabs button.on{color:var(--ac);font-weight:600;border-bottom-color:var(--ac)}
 .asis-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 12px 12px;gap:8px}
 .pend{border:1px solid var(--bd);border-radius:12px;flex-shrink:0;max-height:48%;overflow:auto}
 .pend>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:12.5px;font-weight:600;position:sticky;top:0;background:var(--pn);z-index:1}
 .pend>summary::-webkit-details-marker{display:none}.pend>summary::after{content:'▾';margin-left:auto;color:var(--mu);transition:transform .2s}.pend:not([open])>summary::after{transform:rotate(-90deg)}
 .pend>div{padding:0 10px 10px}.pend .msg{margin:0 0 8px}
 .pend .cnt{background:var(--dn);color:#fff;border-radius:9px;font-size:10px;padding:0 6px;font-weight:700}
-.rep{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px}
-.rep textarea{resize:vertical;min-height:110px}
-.adj{display:flex;flex-direction:column;gap:6px}.adj div{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:9px;padding:6px 8px;font-size:12px}
-.adj img{width:40px;height:30px;object-fit:cover;border-radius:5px}.adj span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.adj button{border:0;background:none;color:var(--dn);cursor:pointer;font-size:15px}
-.rep label.drop{padding:16px 12px}.rep label.drop cpn-i{width:34px;height:34px;padding:6px}
+.adj{display:flex;flex-wrap:wrap;gap:6px}.adj div{display:flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:9px;padding:4px 6px 4px 4px;font-size:11.5px;max-width:100%;background:#fff}
+.adj img{width:34px;height:26px;object-fit:cover;border-radius:5px}.adj .ic{width:26px;height:26px;border-radius:6px;background:var(--soft);color:var(--ac);display:grid;place-items:center;font-size:9px;font-weight:700}
+.adj span{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.adj button{border:0;background:none;color:var(--dn);cursor:pointer;font-size:13px;padding:0 2px}
+.ask .clip{border:1px solid var(--bd);background:#fff;border-radius:9px;width:40px;flex-shrink:0;cursor:pointer;font-size:18px;color:#3a3f4b}.ask .clip:hover{border-color:var(--ac);color:var(--ac)}
+.chat.over{outline:2px dashed var(--ac);outline-offset:4px;border-radius:10px}
+.m .adj{margin-top:6px}.m.u .adj div{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.35);color:#fff}
+.m .der{margin-top:8px}
+.modal{position:fixed;inset:0;z-index:80;background:rgba(17,19,34,.45);display:grid;place-items:center;padding:16px}
+.modal>div{background:#fff;border-radius:16px;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(17,19,34,.3)}
+.modal h3{margin:0;font-size:16px}.modal textarea{resize:vertical;min-height:110px}
+.modal label.drop{padding:14px 12px}.modal label.drop cpn-i{width:30px;height:30px;padding:5px}
+.modal .acc{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .fab{position:fixed;right:18px;bottom:18px;z-index:49;display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:10px 16px 10px 10px;background:linear-gradient(135deg,var(--ac),#8b5cf6);color:#fff;font-weight:600;font-size:13.5px;cursor:pointer;box-shadow:0 10px 28px rgba(91,78,230,.38);transition:transform .2s,opacity .2s}
 .fab:hover{transform:translateY(-2px)}.fab cpn-i{width:30px;height:30px;padding:5px;border-radius:50%;background:rgba(255,255,255,.95)}
 .fab .n{background:var(--dn);color:#fff;border-radius:9px;font-size:10px;padding:0 6px;font-weight:700}
@@ -446,29 +450,18 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
 
  <!-- ================= ASISTENTE (panel que se despliega de derecha a izquierda) ================= -->
  <aside class="asis" id="asis" aria-label="Asistente de carga">
-  <div class="asis-top"><cpn-i n="chispa" t></cpn-i><div><b>Asistente CPN² IA</b><small>Qué falta cargar, cómo hacerlo y avisar fallas</small></div>
+  <div class="asis-top"><cpn-i n="chispa" t></cpn-i><div><b>Asistente CPN² IA</b><small>Consultas con captura, PDF o Excel</small></div>
    <button class="ib" id="a-min" title="Minimizar el asistente" aria-label="Minimizar el asistente">›</button></div>
-  <div class="asis-tabs"><button class="on" data-at="chat">Chat</button><button data-at="rep">Reportar una falla</button></div>
   <div class="asis-body" id="at-chat">
    <details class="pend" id="a-pend" open><summary>Pendientes de carga <span class="cnt" id="a-cnt" hidden></span></summary>
     <div><div id="a-resumen"></div><div id="a-grid"></div></div></details>
    <div class="chat">
     <div class="msgs" id="a-msgs"></div>
     <div class="sug" id="a-sug"></div>
-    <div class="ask"><textarea id="a-q" placeholder="Preguntale al asistente…" maxlength="2000"></textarea><button class="btn" id="a-env">Enviar</button></div>
-   </div>
-  </div>
-  <div class="asis-body" id="at-rep" hidden>
-   <div class="rep" id="ob-form">
-    <p class="mu" style="margin:0;font-size:12.5px">Si la plataforma falla o tomó un dato mal, contá qué pasó y adjuntá una captura, el PDF o el Excel. La IA arma la observación con todo y le llega por mail al estudio para el seguimiento.</p>
-    <div class="fld"><label for="ob-tipo">¿Qué pasó?</label><select id="ob-tipo"><option value="falla">La plataforma falla (error, no carga, no guarda)</option>
-     <option value="dato">Tomó un dato mal (leyó mal un importe, fecha, litros…)</option><option value="otra">Otra observación</option></select></div>
-    <div class="fld"><label for="ob-desc">Contalo con tus palabras</label><textarea id="ob-desc" maxlength="4000" placeholder="Ej.: subí el cierre del turno 2 de ayer y me dice que el PDF no es válido"></textarea></div>
-    <label class="drop" id="ob-drop"><cpn-i n="cargar" t></cpn-i><b>Adjuntar captura, PDF o Excel</b><small>Tocá, arrastrá o pegá una captura (Ctrl+V) · hasta 3 archivos de 5 MB</small>
-     <input type="file" id="ob-file" accept="image/png,image/jpeg,image/webp,application/pdf,.xls,.xlsx,.csv" multiple hidden></label>
-    <div class="adj" id="ob-adj"></div>
-    <button class="btn" id="ob-env">Enviar observación</button>
-    <div id="ob-res"></div>
+    <div class="adj" id="a-adj"></div>
+    <div class="ask"><button class="clip" id="a-clip" title="Adjuntar captura, PDF o Excel (también podés pegar una captura con Ctrl+V)" aria-label="Adjuntar">📎</button>
+     <textarea id="a-q" placeholder="Preguntale al asistente… (podés pegar una captura)" maxlength="2000"></textarea><button class="btn" id="a-env">Enviar</button>
+     <input type="file" id="a-file" accept="image/png,image/jpeg,image/webp,application/pdf,.xls,.xlsx,.csv" multiple hidden></div>
    </div>
   </div>
  </aside>
@@ -490,6 +483,16 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
  <button data-asis><cpn-i n="chispa" t></cpn-i>Asistente</button>
 </nav>
 <button class="fab" id="fab" title="Abrir el asistente de IA"><cpn-i n="chispa" t></cpn-i>Asistente IA<span class="n" id="fab-n" hidden></span></button>
+<div class="modal" id="ob-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ob-tit"><div>
+ <h3 id="ob-tit">Mail al estudio</h3>
+ <p class="mu" style="margin:0;font-size:12.5px">El asistente no pudo resolverlo. Este mail le llega al estudio con la charla resumida y los adjuntos. Revisalo, sumá lo que haga falta y envialo.</p>
+ <div class="fld"><label for="ob-desc">Qué está pasando</label><textarea id="ob-desc" maxlength="4000"></textarea></div>
+ <div class="fld"><label>Adjuntos</label><div class="adj" id="ob-adj"></div></div>
+ <label class="drop" id="ob-drop"><cpn-i n="cargar" t></cpn-i><b>Sumar captura, PDF o Excel</b><small>Tocá, arrastrá o pegá una captura (Ctrl+V) · hasta 5 archivos</small>
+  <input type="file" id="ob-file" accept="image/png,image/jpeg,image/webp,application/pdf,.xls,.xlsx,.csv" multiple hidden></label>
+ <div id="ob-res"></div>
+ <div class="acc"><button class="btn sec" id="ob-cancel">Cancelar</button><button class="btn" id="ob-env">Enviar mail al estudio</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -552,19 +555,15 @@ const angosta = () => matchMedia('(max-width:1180px)').matches;
 function abrirAsis(on, guardar = true) {
   document.body.classList.toggle('asis-on', on);
   if (guardar) localStorage.setItem(ASIS_KEY, on ? '1' : '0');
-  if (on && !$('at-chat').hidden) setTimeout(() => { $('a-msgs').scrollTop = 1e9; }, 300);
+  if (on) setTimeout(() => { $('a-msgs').scrollTop = 1e9; }, 300);
 }
 abrirAsis(localStorage.getItem(ASIS_KEY) ? localStorage.getItem(ASIS_KEY) === '1' && !matchMedia('(max-width:760px)').matches : !angosta(), false);
 document.querySelector('[data-asis]').onclick = () => abrirAsis(true);
 $('fab').onclick = () => abrirAsis(true);
 $('a-min').onclick = () => abrirAsis(false);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('asis-on') && angosta()) abrirAsis(false); });
-function pestAsis(t) {
-  document.querySelectorAll('[data-at]').forEach(b => b.classList.toggle('on', b.dataset.at === t));
-  $('at-chat').hidden = t !== 'chat'; $('at-rep').hidden = t !== 'rep';
-  if (t === 'rep') $('ob-desc').focus(); else $('a-msgs').scrollTop = 1e9;
-}
-document.querySelectorAll('[data-at]').forEach(b => b.onclick = () => pestAsis(b.dataset.at));
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return;
+  if (!$('ob-modal').hidden) return cerrarModal();
+  if (document.body.classList.contains('asis-on') && angosta()) abrirAsis(false); });
 if (localStorage.getItem(PEND_KEY) === '0') $('a-pend').open = false;
 $('a-pend').ontoggle = () => localStorage.setItem(PEND_KEY, $('a-pend').open ? '1' : '0');
 function irA(tab) {
@@ -1331,6 +1330,7 @@ async function cargarSeg() {
 }
 
 // ================= ASISTENTE (chat) =================
+// Se le puede consultar con capturas, PDF o Excel. Si no puede resolverlo, arma el mail al estudio (ventana emergente) y el usuario lo envía.
 const HIST = 'cpn2_asis_carga'; let hist = []; try { hist = JSON.parse(sessionStorage.getItem(HIST) || '[]'); } catch {}
 let SUG = ['¿Qué me falta cargar?', '¿Cómo subo el cierre de turno?', '¿Cómo bajo el Excel de Banco Macro?', '¿Cómo cargo una compra de combustible?'];
 function md(t) {
@@ -1340,81 +1340,130 @@ function md(t) {
     else { if (ul) { h += '</ul>'; ul = false; } if (l.trim()) h += '<p>' + l + '</p>'; } }
   return h + (ul ? '</ul>' : '');
 }
+// ---- adjuntos: { nombre, tipo, datos (base64), texto? (Excel en CSV), url? (vista previa) } ----
+let PEND = [];        // los que van con la próxima pregunta
+let USADOS = [];      // los que ya se mandaron en esta charla (van al mail si hay que derivar). Sólo en memoria.
+const R_TIPOS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', pdf: 'application/pdf',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv' };
+const aB64 = b => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = mal; r.readAsDataURL(b); });
+// las capturas se achican (lado mayor 1800 px) para que viajen rápido y la IA las pueda leer
+async function achicar(f) {
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return f;
+  try { const bmp = await createImageBitmap(f); const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    if (k === 1 && f.size < 1.5e6) return f;
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(b => ok(b || f), 'image/jpeg', .88));
+  } catch { return f; }
+}
+async function leerAdjunto(f, n) {
+  const ext = ((f.name || '').match(/\.(\w+)$/) || [])[1]?.toLowerCase() || (f.type.split('/')[1] || '');
+  const tipo0 = R_TIPOS[ext] || (Object.values(R_TIPOS).includes(f.type) ? f.type : '');
+  if (!tipo0) { toast('Se pueden adjuntar capturas (PNG/JPG), PDF o Excel'); return null; }
+  const b = tipo0.startsWith('image/') ? await achicar(f) : f;
+  if (b.size > 5 * 1024 * 1024) { toast(`${f.name || 'El archivo'} supera 5 MB`); return null; }
+  const tipo = tipo0.startsWith('image/') ? (b.type || tipo0) : tipo0;
+  let nombre = f.name && !/^image\.\w+$/.test(f.name) ? f.name : `captura-${n}.${tipo === 'image/jpeg' ? 'jpg' : 'png'}`;
+  if (tipo === 'image/jpeg' && !/\.jpe?g$/i.test(nombre)) nombre = nombre.replace(/\.\w+$/, '') + '.jpg';
+  const a = { nombre, tipo, datos: await aB64(b) };
+  if (tipo.startsWith('image/')) a.url = URL.createObjectURL(b);
+  if (/sheet|excel|csv/.test(tipo)) {
+    try { await cargarSheetJS(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      a.texto = wb.SheetNames.slice(0, 3).map(h => `# Hoja ${h}\n` + XLSX.utils.sheet_to_csv(wb.Sheets[h], { blankrows: false })).join('\n').slice(0, 30000);
+    } catch {}
+  }
+  return a;
+}
+async function sumarA(lista, files, max, pintar) {
+  for (const f of files) {
+    if (lista.length >= max) { toast(`Hasta ${max} archivos`); break; }
+    const a = await leerAdjunto(f, USADOS.length + PEND.length + 1); if (a) lista.push(a);
+  }
+  pintar();
+}
+const chip = (a, i, quitar) => `<div title="${esc(a.nombre)}">${a.url ? `<img src="${a.url}" alt="">` : `<span class="ic">${a.tipo === 'application/pdf' ? 'PDF' : 'XLS'}</span>`}
+  <span>${esc(a.nombre)}</span>${quitar ? `<button data-q="${i}" title="Quitar">✕</button>` : ''}</div>`;
+function pintarPend() {
+  $('a-adj').innerHTML = PEND.map((a, i) => chip(a, i, true)).join('');
+  $('a-adj').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { PEND.splice(+b.dataset.q, 1); pintarPend(); });
+}
+$('a-clip').onclick = () => $('a-file').click();
+$('a-file').onchange = () => { sumarA(PEND, [...$('a-file').files], 3, pintarPend); $('a-file').value = ''; };
+const chatBox = document.querySelector('.chat');
+chatBox.ondragover = e => { e.preventDefault(); chatBox.classList.add('over'); };
+chatBox.ondragleave = e => { if (!chatBox.contains(e.relatedTarget)) chatBox.classList.remove('over'); };
+chatBox.ondrop = e => { e.preventDefault(); chatBox.classList.remove('over'); sumarA(PEND, [...e.dataTransfer.files], 3, pintarPend); };
+// pegar una captura (Ctrl+V): va a la ventana del mail si está abierta, si no a la próxima pregunta del chat
+document.addEventListener('paste', e => {
+  const imgs = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (!imgs.length) return;
+  if (!$('ob-modal').hidden) { e.preventDefault(); return sumarA(MAIL, imgs, 5, pintarMail); }
+  if (document.body.classList.contains('asis-on')) { e.preventDefault(); sumarA(PEND, imgs, 3, pintarPend); }
+});
+
 function pintarChat(seguir) {
-  $('a-msgs').innerHTML = (hist.length ? '' : `<div class="m a"><p>¡Hola${INI ? ' ' + esc((INI.usuario.nombre || '').split(' ')[0]) : ''}! Soy tu asistente de carga. Te digo qué falta cargar cada día y cómo subir cada cosa.</p></div>`) +
-    hist.map(m => m.rol === 'usuario' ? `<div class="m u">${esc(m.texto)}</div>` : m.rol === 'error' ? `<div class="m e">${esc(m.texto)}</div>` : `<div class="m a">${md(m.texto)}</div>`).join('');
+  $('a-msgs').innerHTML = (hist.length ? '' : `<div class="m a"><p>¡Hola${INI ? ' ' + esc((INI.usuario.nombre || '').split(' ')[0]) : ''}! Soy tu asistente de carga. Te digo qué falta cargar y cómo subir cada cosa. Si tenés una duda con un dato, mandame una captura (📎 o Ctrl+V) y lo vemos.</p></div>`) +
+    hist.map((m, i) => m.rol === 'usuario' ? `<div class="m u">${esc(m.texto)}${m.adj && m.adj.length ? `<div class="adj">${m.adj.map(n => `<div><span>📎 ${esc(n)}</span></div>`).join('')}</div>` : ''}</div>`
+      : m.rol === 'error' ? `<div class="m e">${esc(m.texto)}</div>`
+      : `<div class="m a">${md(m.texto)}${m.derivar && !m.enviado ? `<div class="der"><button class="btn sm" data-der="${i}">✉ Preparar mail al estudio</button></div>` : ''}</div>`).join('');
+  $('a-msgs').querySelectorAll('[data-der]').forEach(b => b.onclick = () => abrirMail(+b.dataset.der));
   $('a-sug').innerHTML = (seguir || (hist.length ? [] : SUG)).map(s => `<button>${esc(s)}</button>`).join('');
   $('a-sug').querySelectorAll('button').forEach(b => b.onclick = () => preguntar(b.textContent));
   $('a-msgs').scrollTop = 1e9;
 }
+const guardarHist = () => { hist = hist.slice(-30); sessionStorage.setItem(HIST, JSON.stringify(hist)); };
+// para la IA, cada mensaje con adjuntos lleva sus nombres (los archivos van sólo con la pregunta en que se adjuntaron)
+const histIA = () => hist.filter(m => m.rol !== 'error').slice(-12).map(m => ({ rol: m.rol, texto: (m.adj && m.adj.length ? `[Adjuntó: ${m.adj.join(', ')}] ` : '') + m.texto }));
 async function preguntar(q) {
-  q = (q || '').trim(); if (!q || preguntar.on) return; preguntar.on = true;
-  const previo = hist.filter(m => m.rol !== 'error').slice(-12);
-  hist.push({ rol: 'usuario', texto: q }); $('a-q').value = ''; pintarChat([]);
+  q = (q || '').trim(); if ((!q && !PEND.length) || preguntar.on) return; preguntar.on = true;
+  const previo = histIA(), adj = PEND; PEND = []; pintarPend();
+  hist.push({ rol: 'usuario', texto: q || 'Te adjunto esto, ¿me ayudás?', adj: adj.map(a => a.nombre) }); $('a-q').value = ''; pintarChat([]);
   $('a-msgs').insertAdjacentHTML('beforeend', '<div class="m a" id="a-esp"><span class="spin"></span></div>'); $('a-msgs').scrollTop = 1e9;
-  let j; try { j = await api('/api/ia/operario', { q, historial: previo, seccion: $('tit').textContent }); } catch { j = { ok: false, error: 'No pudimos conectarnos.' }; }
+  let j; try { j = await api('/api/ia/operario', { q, historial: previo, seccion: $('tit').textContent,
+    adjuntos: adj.map(({ nombre, tipo, datos, texto }) => ({ nombre, tipo, datos, texto })) }); } catch { j = { ok: false, error: 'No pudimos conectarnos.' }; }
   preguntar.on = false;
   let seguir = [];
-  if (j.ok) { let t = j.a || ''; const m = t.match(/\n?SEGUIR:\s*(.+)\s*$/); if (m) { seguir = m[1].split('|').map(s => s.trim()).filter(Boolean).slice(0, 3); t = t.slice(0, m.index).trim(); }
-    if (j.derivada) t += `\n\n**Le pasé tu consulta al estudio por mail** (n.º ${j.derivada.numero}).` +
-      (j.derivada.responder_a ? ` Te responden a ${j.derivada.responder_a}.` : ' Te van a contactar para responderte.');
-    hist.push({ rol: 'asistente', texto: t }); } else hist.push({ rol: 'error', texto: j.error });
-  hist = hist.slice(-30); sessionStorage.setItem(HIST, JSON.stringify(hist)); pintarChat(seguir);
+  if (j.ok) {
+    USADOS = USADOS.concat(adj).slice(-5);
+    let t = j.a || ''; const m = t.match(/\n?SEGUIR:\s*(.+)\s*$/); if (m) { seguir = m[1].split('|').map(s => s.trim()).filter(Boolean).slice(0, 3); t = t.slice(0, m.index).trim(); }
+    hist.push({ rol: 'asistente', texto: t, ...(j.derivar && j.mail !== false ? { derivar: j.derivar } : {}) });
+  } else { hist.push({ rol: 'error', texto: j.error }); PEND = adj; pintarPend(); }
+  guardarHist(); pintarChat(seguir);
+  if (j.ok && j.derivar && j.mail !== false) abrirMail(hist.length - 1);
 }
 $('a-env').onclick = () => preguntar($('a-q').value);
 $('a-q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); preguntar($('a-q').value); } };
 
-// ================= REPORTAR UNA FALLA: observación que la IA redacta y sale por mail =================
-let ADJ = [];   // [{ nombre, tipo, datos (base64), texto? (Excel en CSV), url? (vista previa) }]
-const R_TIPOS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', pdf: 'application/pdf',
-  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv' };
-const aB64 = f => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = mal; r.readAsDataURL(f); });
-async function sumarAdjuntos(files) {
-  for (const f of files) {
-    if (ADJ.length >= 3) { toast('Hasta 3 archivos por observación'); break; }
-    const ext = ((f.name || '').match(/\.(\w+)$/) || [])[1]?.toLowerCase() || (f.type.split('/')[1] || '');
-    const tipo = R_TIPOS[ext] || (Object.values(R_TIPOS).includes(f.type) ? f.type : '');
-    if (!tipo) { toast('Adjuntá capturas (PNG/JPG), PDF o Excel'); continue; }
-    if (f.size > 5 * 1024 * 1024) { toast(`${f.name || 'El archivo'} supera 5 MB`); continue; }
-    const nombre = f.name && f.name !== 'image.png' ? f.name : `captura-${ADJ.length + 1}.png`;
-    const a = { nombre, tipo, datos: await aB64(f) };
-    if (tipo.startsWith('image/')) a.url = URL.createObjectURL(f);
-    if (/sheet|excel|csv/.test(tipo)) {
-      try { await cargarSheetJS(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-        a.texto = wb.SheetNames.slice(0, 3).map(n => `# Hoja ${n}\n` + XLSX.utils.sheet_to_csv(wb.Sheets[n], { blankrows: false })).join('\n').slice(0, 30000);
-      } catch {}
-    }
-    ADJ.push(a);
-  }
-  pintarAdj();
+// ---- mail al estudio: sólo cuando la IA no pudo resolverlo; el usuario lo revisa, suma adjuntos y lo envía ----
+let MAIL = [], MAIL_IDX = -1;
+function pintarMail() {
+  $('ob-adj').innerHTML = MAIL.length ? MAIL.map((a, i) => chip(a, i, true)).join('') : '<span class="mu" style="font-size:12px">Sin adjuntos</span>';
+  $('ob-adj').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { MAIL.splice(+b.dataset.q, 1); pintarMail(); });
 }
-function pintarAdj() {
-  $('ob-adj').innerHTML = ADJ.map((a, i) => `<div>${a.url ? `<img src="${a.url}" alt="">` : `<cpn-i n="${a.tipo === 'application/pdf' ? 'documento' : 'barras'}" t style="width:24px;height:24px"></cpn-i>`}
-    <span>${esc(a.nombre)}</span><button data-q="${i}" title="Quitar">✕</button></div>`).join('');
-  $('ob-adj').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { ADJ.splice(+b.dataset.q, 1); pintarAdj(); });
+function abrirMail(i) {
+  MAIL_IDX = i; MAIL = USADOS.slice();
+  $('ob-desc').value = hist[i].derivar || ''; $('ob-res').innerHTML = ''; pintarMail();
+  $('ob-modal').hidden = false; setTimeout(() => $('ob-desc').focus(), 50);
 }
-$('ob-file').onchange = () => { sumarAdjuntos([...$('ob-file').files]); $('ob-file').value = ''; };
+function cerrarModal() { $('ob-modal').hidden = true; }
+$('ob-cancel').onclick = cerrarModal;
+$('ob-modal').onclick = e => { if (e.target === $('ob-modal')) cerrarModal(); };
+$('ob-file').onchange = () => { sumarA(MAIL, [...$('ob-file').files], 5, pintarMail); $('ob-file').value = ''; };
 $('ob-drop').ondragover = e => { e.preventDefault(); $('ob-drop').classList.add('over'); };
 $('ob-drop').ondragleave = () => $('ob-drop').classList.remove('over');
-$('ob-drop').ondrop = e => { e.preventDefault(); $('ob-drop').classList.remove('over'); sumarAdjuntos([...e.dataTransfer.files]); };
-// pegar una captura (Ctrl+V) con la pestaña de fallas abierta
-document.addEventListener('paste', e => {
-  if ($('at-rep').hidden || !document.body.classList.contains('asis-on')) return;
-  const imgs = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
-  if (imgs.length) { e.preventDefault(); sumarAdjuntos(imgs); }
-});
+$('ob-drop').ondrop = e => { e.preventDefault(); $('ob-drop').classList.remove('over'); sumarA(MAIL, [...e.dataTransfer.files], 5, pintarMail); };
 $('ob-env').onclick = async () => {
   const descripcion = $('ob-desc').value.trim();
-  if (descripcion.length < 5) { $('ob-desc').focus(); return toast('Contá en pocas palabras qué pasó'); }
-  $('ob-env').disabled = true; $('ob-env').innerHTML = '<span class="spin"></span> Redactando y enviando…'; $('ob-res').innerHTML = '';
-  let j; try { j = await api('/api/reclamo', { descripcion, tipo_falla: $('ob-tipo').value, seccion: $('tit').textContent, historial: hist.slice(-8),
-    adjuntos: ADJ.map(({ nombre, tipo, datos, texto }) => ({ nombre, tipo, datos, texto })) }); } catch { j = { ok: false, error: 'No pudimos conectarnos.' }; }
-  $('ob-env').disabled = false; $('ob-env').textContent = 'Enviar observación';
+  if (descripcion.length < 5) { $('ob-desc').focus(); return toast('Contá en pocas palabras qué está pasando'); }
+  $('ob-env').disabled = true; $('ob-env').innerHTML = '<span class="spin"></span> Armando y enviando…'; $('ob-res').innerHTML = '';
+  let j; try { j = await api('/api/reclamo', { descripcion, seccion: $('tit').textContent, historial: histIA().slice(-20),
+    adjuntos: MAIL.map(({ nombre, tipo, datos, texto }) => ({ nombre, tipo, datos, texto })) }); } catch { j = { ok: false, error: 'No pudimos conectarnos.' }; }
+  $('ob-env').disabled = false; $('ob-env').textContent = 'Enviar mail al estudio';
   if (!j.ok) return $('ob-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
-  const R = j.redaccion;
-  $('ob-res').innerHTML = `<div class="msg ok"><b>Observación ${esc(j.numero)} enviada.</b> Le llegó por mail al estudio para el seguimiento.${j.responder_a ? ` Te responden a ${esc(j.responder_a)}.` : ''}</div>` +
-    (R ? `<div class="msg inf"><b>${esc(R.asunto)}</b><p style="margin:4px 0">${esc(R.resumen)}</p>${R.datos_clave.length ? `<ul style="margin:4px 0;padding-left:18px">${R.datos_clave.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>` : '');
-  ADJ.forEach(a => a.url && URL.revokeObjectURL(a.url)); ADJ = []; pintarAdj(); $('ob-desc').value = '';
+  cerrarModal();
+  if (hist[MAIL_IDX]) hist[MAIL_IDX].enviado = true;
+  hist.push({ rol: 'asistente', texto: `**Listo, le mandé el mail al estudio** (n.º ${j.numero}) con la charla resumida${MAIL.length ? ` y ${MAIL.length} adjunto${MAIL.length > 1 ? 's' : ''}` : ''}.` +
+    (j.responder_a ? ` Te responden a ${j.responder_a}.` : ' Te van a contactar para responderte.') });
+  guardarHist(); pintarChat([]);
 };
 
 // ================= PERFIL: cada usuario ve sus formularios =================
