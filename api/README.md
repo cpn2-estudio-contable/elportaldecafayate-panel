@@ -4,7 +4,8 @@ Cloudflare Worker `portal-api` publicado en https://api.elportaldecafayate.com.a
 Se despliega solo (Workers Builds) cada vez que cambia esta carpeta en `main`.
 
 - Datos y usuarios: Neon Postgres (funciones `auth_*` y `api_datos`).
-- Secrets `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SMTP_USER`, `SMTP_PASS`: se cargan en Cloudflare (Settings > Variables and secrets, tipo Secret). Nunca en el repo.
+- Secrets `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SMTP_USER`, `SMTP_PASS`, `DATAPOS_API_KEY`, `DATAPOS_API_SECRET`: se cargan en Cloudflare (Settings > Variables and secrets, tipo Secret). Nunca en el repo.
+- DATAPOS: `datapos.js` trae de la API de DATAPOS liquidaciones, impuestos, ventas, calendario y contracargos y los guarda en Neon (`db/21_datapos.sql`). Corre sola todos los días a las 7:00 (cron `0 10 * * *` UTC en `wrangler.jsonc`) con los últimos 45 días y lo que se cobra en los próximos 60. Cada corrida queda en `datapos_sync`.
 - IA: `ia.js` usa el SDK oficial `@anthropic-ai/sdk` con el modelo fijo `CLAUDE_MODEL` y `CLAUDE_MAX_TOKENS` (sólo se cambian editando esas constantes). Límite: 10 pedidos/min por usuario y por IP (binding `IA_LIMITER`).
 
 | Ruta | Método | Sesión |
@@ -221,3 +222,10 @@ Ahora todos cargan en `carga-ia.html`. En el sitio, `carga.html` sólo redirige 
 - `periodo.cobertura`: días con cierre, días con extracto por banco, hasta cuándo hay migrado y desde cuándo hay carga nueva.
 - `terceros.linea_cf` dice a qué línea va lo pagado a cada tercero (proveedores → Compra combustible; acreedores → Pago préstamo NO BANCARIO).
 - Sin extractos, los cobros con tarjeta, QR y transferencias no aparecen: el panel lo avisa.
+
+## DATAPOS (db/21_datapos.sql)
+
+| Ruta | Método | Quién | Para qué |
+|---|---|---|---|
+| /api/datapos/resumen | GET | reportes o auditor | `?desde&hasta` (fecha de liquidación; por defecto el mes en curso): costo por procesadora, impuestos y retenciones, IIBB por concepto, a acreditar, calendario, alertas y última sincronización |
+| /api/datapos/sincronizar | POST | auditor | `{desde?, hasta?}` (máximo 120 días): trae de DATAPOS en el momento, sin esperar la corrida diaria |

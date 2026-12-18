@@ -3,8 +3,10 @@ import { analizar, asistente, dentroDelLimite, IAError, MAX_INSTRUCCION, MAX_TEX
 import { armarContexto } from './panel-contexto.js';
 import { leerCierrePDF, leerBancoExcel, limpiarFilas, asistenteOperario, MAX_PDF_BYTES } from './ia-carga.js';
 import { leerFormatoBanco } from './banco-formatos.js';
+import { sincronizar, dataposConfigurado, DataposError } from './datapos.js';
 // API · El Portal de Cafayate (CPN²)
-// Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), ANTHROPIC_API_KEY (IA, ver ia.js).
+// Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), ANTHROPIC_API_KEY (IA, ver ia.js),
+// DATAPOS_API_KEY/DATAPOS_API_SECRET (API de DATAPOS, ver datapos.js).
 // Toda la lógica de usuarios vive en Neon (funciones auth_*); acá sólo se valida, se llama y se responde.
 
 const ORIGENES = ['https://elportaldecafayate.com.ar', 'https://www.elportaldecafayate.com.ar',
@@ -68,6 +70,8 @@ const RUTAS = {
   'GET /api/precios': 'precios_gestion',
   'POST /api/precios': 'precios_gestion',           // {fecha, turno?, precios: [{producto_id, precio}]}
   'POST /api/gasto/concepto': 'concepto_gasto_clasificar', // auditor: {id, tipo: fijo|variable|sin_clasificar, rubro}
+  // DATAPOS (db/21_datapos.sql): costo por procesadora, impuestos, a acreditar, alertas y última sincronización
+  'GET /api/datapos/resumen': 'datapos_resumen',    // ?desde&hasta (fechas de liquidación; por defecto el mes en curso)
 };
 const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar', 'POST /api/banco/movimientos']);   // admiten hasta 80 KB
 
@@ -189,13 +193,30 @@ async function enviarConsulta(env, u, mailUsuario, b) {
   return para.length;
 }
 
+// --- DATAPOS: trae la API y guarda en la base, dejando registro de cada corrida ---
+async function sincronizarDatapos(env, origen, p = {}) {
+  const reg = await fn(env, 'SELECT datapos_sync_registrar($1::jsonb)', [JSON.stringify({ origen, desde: p.desde, hasta: p.hasta })]);
+  try {
+    const r = await sincronizar(env, async (tipo, filas) => {
+      const g = await fn(env, 'SELECT datapos_guardar($1, $2::jsonb)', [tipo, JSON.stringify(filas)]);
+      if (!g || !g.ok) throw new DataposError(`No se pudo guardar ${tipo}: ${(g && g.error) || 'sin respuesta'}`, 500);
+    }, p);
+    await fn(env, 'SELECT datapos_sync_registrar($1::jsonb)', [JSON.stringify({ id: reg.id, ok: true, cantidades: r.cantidades })]);
+    return { ok: true, ...r };
+  } catch (e) {
+    await fn(env, 'SELECT datapos_sync_registrar($1::jsonb)', [JSON.stringify({ id: reg.id, ok: false, error: String(e && e.message || e) })])
+      .catch(() => {});
+    throw e;
+  }
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
     const url = new URL(req.url), p = url.pathname;
     const ip = req.headers.get('CF-Connecting-IP'), ua = (req.headers.get('User-Agent') || '').slice(0, 200);
     try {
-      if (p === '/api/status') return resp(req, { ok: true, ia: !!env.ANTHROPIC_API_KEY, mail: !!(env.SMTP_USER && env.SMTP_PASS) });
+      if (p === '/api/status') return resp(req, { ok: true, ia: !!env.ANTHROPIC_API_KEY, mail: !!(env.SMTP_USER && env.SMTP_PASS), datapos: dataposConfigurado(env) });
 
       // ---------- autenticación ----------
       if (p === '/api/auth/login' && req.method === 'POST') {
@@ -272,6 +293,19 @@ export default {
         } catch (e) {
           console.error('Error enviando consulta', e && e.message);
           return resp(req, { ok: false, error: 'No pudimos enviar el mail. Probá de nuevo o escribinos por WhatsApp.' }, 502);
+        }
+      }
+
+      // ---------- DATAPOS: sincronizar a pedido (auditor). La automática corre sola todos los días (scheduled) ----------
+      if (p === '/api/datapos/sincronizar' && req.method === 'POST') {
+        if (!u.puede_ver_auditoria) return resp(req, { ok: false, error: 'Sin permiso' }, 403);
+        if (!dataposConfigurado(env)) return resp(req, { ok: false, error: 'Falta configurar la credencial de DATAPOS' }, 503);
+        const b = await body(req);
+        try {
+          return resp(req, await sincronizarDatapos(env, 'manual', { desde: b.desde, hasta: b.hasta }));
+        } catch (e) {
+          if (e instanceof DataposError) return resp(req, { ok: false, error: e.message }, e.status);
+          throw e;
         }
       }
 
@@ -432,5 +466,13 @@ export default {
       console.error(e);
       return resp(req, { ok: false, error: 'Error del servidor. Probá de nuevo en un momento.' }, 500);
     }
+  },
+
+  // tarea programada (triggers.crons en wrangler.jsonc): DATAPOS todos los días a las 7:00 de Argentina
+  async scheduled(event, env, ctx) {
+    if (!dataposConfigurado(env)) { console.log('DATAPOS sin credencial: no se sincroniza'); return; }
+    ctx.waitUntil(sincronizarDatapos(env, 'cron')
+      .then(r => console.log('DATAPOS sincronizado', JSON.stringify(r.cantidades)))
+      .catch(e => console.error('DATAPOS error', String(e && e.message || e).slice(0, 300))));
   },
 };

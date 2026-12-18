@@ -6,6 +6,7 @@
   "workers_dev": true,
   "keep_vars": true,
   "observability": { "enabled": true },
+  "triggers": { "crons": ["0 10 * * *"] },
   "routes": [
     { "pattern": "api.elportaldecafayate.com.ar", "custom_domain": true }
   ],
