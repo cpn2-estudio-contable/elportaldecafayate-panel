@@ -15,7 +15,7 @@ export const MANUAL_PLATAFORMA = `
 - Las cargas que salen de lo habitual (monto fuera de rango, fecha vieja, diferencia de caja grande) quedan "pendientes" u "observadas" para que el auditor las revise. Si el auditor observa algo, el operario lo ve con la nota y lo corrige.
 
 ## 1. Cierre de turno
-Para qué: registrar cada turno de la playa (T1 mañana, T2 tarde, T3 noche). Uno por turno y por día.
+Para qué: registrar cada turno de la playa (T1 noche de 22 a 06, T2 mañana de 06 a 14, T3 tarde de 14 a 22). Uno por turno y por día. El T1 lleva la fecha del día en que termina: el que arranca el lunes a las 22 es el T1 del martes.
 Paso a paso con PDF:
 1. En Z-System imprimí la "Reimpresión de cierre de turno" en PDF.
 2. Arrastrá el PDF al recuadro (o tocalo para elegirlo). Un PDF por turno, hasta 8 MB.
@@ -65,6 +65,17 @@ Se elige Desde/Hasta y muestra: cierres del período, total bruto, tiradas, tarj
 
 ## 5. Seguimiento de cobros
 Prueba global por mes: lo vendido con tarjeta, QR y transferencia en los cierres contra lo que entró a los bancos (no operación por operación). Muestra por medio de cobro, tarjetas por marca y día por día, y "Tarjetas a cobrar" (vendido − acreditado). Las tarjetas se acreditan con unos días de demora (plazos de acreditación por marca, se ven abajo); lo que pasó el plazo y no entró hay que avisarlo al estudio.
+
+## 5 bis. Conciliación de tarjetas (administración y auditor)
+Para qué: controlar que el total de tarjetas de cada planilla sea el que informa DATAPOS (Payway, Fiserv, Mercado Pago y Naranja) en el horario de ese turno, y así saber el efectivo real.
+Paso a paso:
+1. Elegí el período. Los totales de DATAPOS se traen solos; "Actualizar" los vuelve a pedir.
+2. Cada turno muestra Planilla, DATAPOS, Diferencia, Caja según planilla y Caja real. "Concilia" = no hay que hacer nada.
+3. En los que dicen "Diferencia", tocá "Revisar": se ven los totales por procesadora y, con "Ver operaciones", cada venta en vivo (no se guardan).
+4. "Corregir planilla" deja como válido el total de DATAPOS (o el que escribas, con una nota) y recalcula el faltante o sobrante de caja; a la caja le llega un aviso. "La planilla está bien" pide explicar por qué. "Reabrir" lo deshace. La planilla original no se modifica.
+Cómo leerlo: si el playero declaró más tarjetas que las reales, tenía que rendir más efectivo: el sobrante baja o aparece un faltante.
+Casos comunes: dos turnos seguidos con la misma diferencia y signo contrario = una venta del cambio de turno. Las extracciones de efectivo y algunas ventas llegan sin hora: se controlan por día, no por turno. Antes del 26/11/2026 Payway no informaba la hora.
+"DATAPOS contra el banco": lo que DATAPOS informa como acreditado contra el extracto de Banco Macro, por día. Mercado Pago no entra porque se acredita en su propia cuenta.
 
 ## 6. Caja (para administración se llama "Gastos y cobros por banco")
 Arriba se elige la caja: Caja Playa y Refishop llevan saldo; "Administración · banco" no lleva saldo (se controla con el banco).

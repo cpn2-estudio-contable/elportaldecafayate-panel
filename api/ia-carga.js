@@ -174,7 +174,7 @@ export function buscarCliente(texto, id, clientes) {
 }
 // turno según la hora de "Desde": el inicio de turno más cercano (inicio_turnos va en el mismo orden que turnos)
 export function turnoPorHora(desde, cfg) {
-  const m = String(desde || '').match(/(\d{1,2}):(\d{2})/), turnos = cfg.turnos || [], ini = cfg.inicio_turnos || ['06:00', '14:00', '22:00'];
+  const m = String(desde || '').match(/(\d{1,2}):(\d{2})/), turnos = cfg.turnos || [], ini = cfg.inicio_turnos || ['22:00', '06:00', '14:00'];
   if (!m || !turnos.length) return null;
   const min = +m[1] * 60 + +m[2];
   let mejor = null, dist = Infinity;
@@ -184,6 +184,14 @@ export function turnoPorHora(desde, cfg) {
     if (d < dist) { dist = d; mejor = turnos[i]; }
   });
   return dist <= 180 ? mejor : null;
+}
+
+// fecha del cierre: la de "Desde", salvo el primer turno del día, que arranca la noche anterior (22 a 06) y lleva la fecha en que termina
+export function fechaDelTurno(desde, cfg) {
+  const m = String(desde || '').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2})/); if (!m) return null;
+  const ini = cfg.inicio_turnos || ['22:00', '06:00', '14:00'], t = turnoPorHora(desde, cfg);
+  if (!(t && t === (cfg.turnos || [])[0] && parseInt(ini[0]) >= 18 && +m[2] >= 12)) return m[1];
+  const d = new Date(m[1] + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10);
 }
 
 export { esquemaCierre, esquemaBanco };
@@ -219,7 +227,7 @@ export function normalizarCierre(d, cfg) {
   const C = {
     es_cierre_turno: !!d.es_cierre_turno, tipo_documento: d.tipo_documento || '', motivo: d.motivo || '', confianza: d.confianza || 'media',
     sistema: 'zsystem', numero_cierre: d.numero_cierre ? String(d.numero_cierre).trim() : null, centro_costo: d.centro_costo || null,
-    desde, hasta, fecha: desde ? desde.slice(0, 10) : null, turno: turnoPorHora(desde, cfg), turno_texto: desde ? `Desde ${desde.slice(11, 16)}` : null,
+    desde, hasta, fecha: fechaDelTurno(desde, cfg), turno: turnoPorHora(desde, cfg), turno_texto: desde ? `Desde ${desde.slice(11, 16)}` : null,
     hora_apertura: desde ? desde.slice(11, 16) : null, hora_cierre: hasta ? hasta.slice(11, 16) : null,
     responsable: d.cerrado_por || null, empleados: L('empleados').map(String).filter(Boolean),
     estado_origen: d.estado || null, tickets: d.tickets ?? null, facturas: d.facturas ?? null, despachos: d.despachos ?? null,

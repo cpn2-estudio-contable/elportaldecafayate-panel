@@ -4,6 +4,7 @@ import { armarContexto } from './panel-contexto.js';
 import { leerCierrePDF, leerBancoExcel, limpiarFilas, asistenteOperario, MAX_PDF_BYTES } from './ia-carga.js';
 import { leerFormatoBanco } from './banco-formatos.js';
 import { sincronizar, dataposConfigurado, DataposError } from './datapos.js';
+import { totalesPorTurno, totalesAcreditados, operacionesTurno } from './conciliacion.js';
 import { redactarReclamo, enviarReclamo, limpiarAdjuntos, limpiarChat, numeroReclamo } from './reclamos.js';
 // API · El Portal de Cafayate (CPN²)
 // Cloudflare Worker. Secrets: DATABASE_URL (Neon), SMTP_USER/SMTP_PASS (mail), ANTHROPIC_API_KEY (IA, ver ia.js),
@@ -72,6 +73,10 @@ const RUTAS = {
   'POST /api/precios': 'precios_gestion',           // {fecha, turno?, precios: [{producto_id, precio}]}
   'POST /api/gasto/concepto': 'concepto_gasto_clasificar', // auditor: {id, tipo: fijo|variable|sin_clasificar, rubro}
   // DATAPOS (db/21_datapos.sql): costo por procesadora, impuestos, a acreditar, alertas y última sincronización
+  // conciliación de tarjetas por turno (db/22_conciliacion_tarjetas.sql): planilla contra DATAPOS, sólo totales
+  'GET /api/conciliacion': 'conciliacion_ver',      // ?desde&hasta: cada turno con planilla, DATAPOS, diferencia y caja real
+  'POST /api/conciliacion': 'conciliacion_accion',  // {corregir:{cierre_id, tarjetas, nota}} | {justificar:{cierre_id, nota}} | {reabrir: cierre_id}
+  'GET /api/conciliacion/banco': 'conciliacion_banco', // ?desde&hasta: lo que DATAPOS informa como acreditado contra el extracto, por día
   'GET /api/datapos/resumen': 'datapos_resumen',    // ?desde&hasta (fechas de liquidación; por defecto el mes en curso)
 };
 const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar', 'POST /api/banco/movimientos']);   // admiten hasta 80 KB
@@ -312,6 +317,24 @@ export default {
           return resp(req, await sincronizarDatapos(env, 'manual', { desde: b.desde, hasta: b.hasta }));
         } catch (e) {
           if (e instanceof DataposError) return resp(req, { ok: false, error: e.message }, e.status);
+          throw e;
+        }
+      }
+
+      // ---------- Conciliación: consulta DATAPOS en vivo. "actualizar" guarda sólo los totales; "operaciones" muestra el detalle y no guarda nada ----------
+      if ((p === '/api/conciliacion/actualizar' && req.method === 'POST') || (p === '/api/conciliacion/operaciones' && req.method === 'GET')) {
+        const ver = req.method === 'GET', b = ver ? { franja: url.searchParams.get('franja') } : await body(req);
+        // las ventanas las arma la base, que además controla el permiso
+        const v = await fn(env, 'SELECT conc_ventanas($1, $2::jsonb)', [token(req), JSON.stringify(ver ? { franja: b.franja } : { desde: b.desde, hasta: b.hasta })]);
+        if (!v || !v.ok) return resp(req, v || { ok: false, error: 'Sin respuesta' }, v && v.error === 'Sin permiso' ? 403 : 200);
+        if (!dataposConfigurado(env)) return resp(req, { ok: false, error: 'Falta configurar la credencial de DATAPOS' }, 503);
+        try {
+          if (ver) return resp(req, v.turnos.length ? { ok: true, ...(await operacionesTurno(env, v.turnos[0])) } : { ok: false, error: 'No encontramos ese turno' });
+          const t = b.pagos ? await totalesAcreditados(env, b.desde, b.hasta) : await totalesPorTurno(env, v.turnos);
+          await fn(env, 'SELECT conc_totales_guardar($1::jsonb)', [JSON.stringify(t)]);
+          return resp(req, { ok: true, turnos: (t.turnos || []).length });
+        } catch (e) {
+          if (e instanceof DataposError) return resp(req, { ok: false, error: e.message }, e.status === 401 ? 502 : e.status);   // 401 cerraría la sesión del usuario
           throw e;
         }
       }

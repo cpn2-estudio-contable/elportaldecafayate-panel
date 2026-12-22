@@ -57,7 +57,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #c9c4fa;border-color:v
 input.num{text-align:right;font-variant-numeric:tabular-nums}
 .chg{background:#fff8e6!important;border-color:#f5c86b!important}
 .bad{border-color:var(--dn)!important;background:#fdecec!important}
-.tbl{overflow-x:auto}
+.tbl{overflow-x:auto}.tconc td,.tconc th{padding-left:6px;padding-right:6px}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 th{text-align:left;font-family:var(--mono);font-weight:500;font-size:10.5px;text-transform:uppercase;color:var(--mu);padding:7px 8px;border-bottom:1px solid var(--bd);background:#fff}
 td{padding:6px 8px;border-bottom:1px solid #f1f2f5;vertical-align:middle}
@@ -184,6 +184,7 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
  <div class="brand">El Portal de Cafayate<small>Panel Operario · carga con IA</small></div>
  <button class="nv tab on" data-tab="cierre"><cpn-i n="documento" t></cpn-i>Cierre de turno<span class="n" id="n-cierre" hidden></span></button>
  <button class="nv tab" data-tab="banco"><cpn-i n="banco" t></cpn-i>Bancos<span class="n" id="n-banco" hidden></span></button>
+ <button class="nv tab" data-tab="conc" hidden><cpn-i n="revision" t></cpn-i>Conciliación de tarjetas<span class="n" id="n-conc" hidden></span></button>
  <button class="nv tab" data-tab="stock"><cpn-i n="combustible" t></cpn-i>Stock</button>
  <button class="nv tab" data-tab="playa"><cpn-i n="registro" t></cpn-i>Playeros, clientes y gastos</button>
  <button class="nv tab" data-tab="seg"><cpn-i n="tarjeta" t></cpn-i>Seguimiento de cobros</button>
@@ -249,6 +250,28 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
    <div class="card">
     <h3 style="margin-top:0"><cpn-i n="registro" t></cpn-i>Últimos días cargados</h3>
     <div class="list" id="b-ult"></div>
+   </div>
+  </section>
+
+  <!-- ================= CONCILIACIÓN DE TARJETAS: planilla contra DATAPOS por turno ================= -->
+  <section class="view" id="v-conc">
+   <div class="card">
+    <h2><cpn-i n="revision" t></cpn-i>Conciliación de tarjetas</h2>
+    <p class="sub">El total de tarjetas de cada planilla contra lo que informa DATAPOS en ese horario. Lo que el playero declaró de más o de menos en tarjetas cambia el efectivo que tenía que rendir: acá sale la caja real de cada turno.</p>
+    <div class="row" style="margin-bottom:10px">
+     <div class="fld"><label for="ct-desde">Desde</label><input type="date" id="ct-desde"></div>
+     <div class="fld"><label for="ct-hasta">Hasta</label><input type="date" id="ct-hasta"></div>
+     <div class="fld"><label for="ct-ver">Mostrar</label><select id="ct-ver"><option value="">Todos los turnos</option><option value="diferencia">Sólo con diferencia</option></select></div>
+     <button class="btn sec" id="ct-act"><cpn-i n="movimientos"></cpn-i> Actualizar</button>
+    </div>
+    <div id="ct-msg"></div>
+    <div id="ct-res"></div>
+   </div>
+   <div class="card">
+    <h3 style="margin-top:0"><cpn-i n="banco" t></cpn-i>DATAPOS contra el banco</h3>
+    <p class="sub">Lo que DATAPOS informa como acreditado (ya sin aranceles) contra el extracto de Banco Macro. Fines de semana y feriados se suman al siguiente día con extracto. Mercado Pago no entra: se acredita en su propia cuenta.</p>
+    <div class="row" style="margin-bottom:10px"><div class="fld"><label for="cb-mes">Mes</label><input type="month" id="cb-mes"></div></div>
+    <div id="cb-res"></div>
    </div>
   </section>
 
@@ -488,6 +511,7 @@ details.pr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margi
 <nav class="tabbar" id="tabbar">
  <button class="tab on" data-tab="cierre"><cpn-i n="documento" t></cpn-i>Cierre<span class="n" id="n-cierre2" hidden></span></button>
  <button class="tab" data-tab="banco"><cpn-i n="banco" t></cpn-i>Bancos<span class="n" id="n-banco2" hidden></span></button>
+ <button class="tab" data-tab="conc" hidden><cpn-i n="revision" t></cpn-i>Conciliar<span class="n" id="n-conc2" hidden></span></button>
  <button class="tab" data-tab="stock"><cpn-i n="combustible" t></cpn-i>Stock</button>
  <button class="tab" data-tab="playa"><cpn-i n="registro" t></cpn-i>Playa</button>
  <button class="tab" data-tab="seg"><cpn-i n="tarjeta" t></cpn-i>Cobros</button>
@@ -563,7 +587,7 @@ async function cargarInicio() {
   $('s-fecha').value = $('s-fecha').value || j.hoy;
   if (!$('g-mes').value) $('g-mes').value = String(j.hoy).slice(0, 7);
 }
-const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', stock: 'Stock de combustible', playa: 'Playeros, clientes y gastos', seg: 'Seguimiento de cobros',
+const TIT = { cierre: 'Cierre de turno', banco: 'Bancos', conc: 'Conciliación de tarjetas', stock: 'Stock de combustible', playa: 'Playeros, clientes y gastos', seg: 'Seguimiento de cobros',
   caja: 'Caja', depositos: 'Depósitos y pagos', prestamos: 'Préstamos y cheques', precios: 'Precios de combustible', avisos: 'Avisos', revision: 'Revisión de cargas', datapos: 'DATAPOS' };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => irA(t.dataset.tab));
 // ---------------- asistente: panel fijo que se despliega de derecha a izquierda ----------------
@@ -589,7 +613,7 @@ function irA(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   if (tab === 'stock') cargarStock(); if (tab === 'seg') cargarSeg(); if (tab === 'playa') cargarPlaya();
   if (tab === 'caja') cargarCaja(); if (tab === 'depositos') cargarDepositos(); if (tab === 'prestamos') cargarPrestamos();
-  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos(); if (tab === 'revision') cargarRevision(); if (tab === 'banco') cargarConc(); if (tab === 'datapos') cargarDatapos();
+  if (tab === 'precios') cargarPrecios(); if (tab === 'avisos') cargarAvisos(); if (tab === 'revision') cargarRevision(); if (tab === 'banco') cargarConc(); if (tab === 'datapos') cargarDatapos(); if (tab === 'conc') cargarConcT();
 }
 $('salir').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} sessionStorage.removeItem('cpn2_token'); location.replace('./'); };
 
@@ -859,7 +883,20 @@ async function confirmarCierre() {
   if (!j.ok) { btn.disabled = false; return $('c-msg').innerHTML = `<div class="msg err">${esc(j.error)}</div>`; }
   $('c-res').innerHTML = `<div class="msg ok i"><cpn-i n="ok"></cpn-i><div>Cierre N° ${esc(C.numero_cierre)} del ${fdia(C.fecha)} · ${esc(C.turno)} guardado${j.estado === 'observado' ? ' — <b>quedó observado</b> para el auditor' : ''}. ${lts(k.lit)} descontados del stock.
     ${j.alertas && j.alertas.length ? `<ul>${j.alertas.map(a => `<li>${esc(a.msg)}</li>`).join('')}</ul>` : ''}</div></div>`;
-  $('c-subir').hidden = false; C = null; objetivo = null; cargarInicio();
+  $('c-subir').hidden = false; const f = C.fecha; C = null; objetivo = null; cargarInicio();
+  if (tiene('conc')) avisarConc(j.id, f);
+}
+// recién confirmado: ¿las tarjetas de la planilla coinciden con DATAPOS?
+async function avisarConc(id, f) {
+  const d = document.createElement('div'); d.className = 'msg inf'; d.innerHTML = '<span class="spin"></span> Comparando las tarjetas con DATAPOS…'; $('c-res').append(d);
+  const a = await api('/api/conciliacion/actualizar', { desde: f, hasta: f }), j = a.ok ? await api('/api/conciliacion' + qs({ desde: f, hasta: f })) : a;
+  const t = j.ok && j.turnos.find(x => x.cierre_id === id);
+  if (!t || t.datapos == null) { d.textContent = j.ok ? 'Todavía no hay datos de DATAPOS para comparar este turno.' : 'No se pudo comparar con DATAPOS: ' + j.error; return; }
+  const dif = t.estado === 'diferencia'; d.className = 'msg ' + (dif ? 'wa' : 'ok');
+  d.innerHTML = `<b>Tarjetas:</b> planilla ${pesos(t.planilla)} · DATAPOS ${pesos(t.datapos)}${dif ? ` · <b>diferencia ${pesos(t.diferencia)}</b> ` : ' · coincide '}`;
+  if (dif) { const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = 'Revisar'; d.append(b);
+    b.onclick = () => { $('ct-desde').value = $('ct-hasta').value = f; CT_AB = t.franja; irA('conc'); }; }
+  contarConcT();
 }
 function pintarUltCierres(l) {
   $('c-ult').innerHTML = !l.length ? '<p class="mu">Todavía no hay cierres cargados.</p>' :
@@ -1346,6 +1383,151 @@ async function cargarSeg() {
    <p class="mu" style="font-size:11.5px">Plazos de acreditación usados: ${Object.entries(j.plazos || {}).map(([k, v]) => `${esc(k)} ${v} día(s)`).join(' · ')}. Las transferencias del día se cruzan con lo recibido ese mismo día en los bancos.</p>`;
 }
 
+// ================= CONCILIACIÓN DE TARJETAS (planilla contra DATAPOS, por turno) =================
+const CT_EST = { concilia: ['ok', 'Concilia'], diferencia: ['dn', 'Diferencia'], corregido: ['ok', 'Corregida'], justificado: ['mu', 'Planilla ok'],
+  sin_planilla: ['wa', 'Falta la planilla'], sin_datapos: ['mu', 'Sin datos'], sin_hora: ['mu', 'Sin hora en DATAPOS'] };
+const CT_MARCA = { PRISMA: 'Payway', FISERV: 'Fiserv', MERCADOPAGO: 'Mercado Pago', NARANJA: 'Naranja' };
+const CT_TURNO = { 1: 'Noche', 2: 'Mañana', 3: 'Tarde' };
+let CT = null, CT_AB = null, CT_PED = 0;
+const caja = n => n == null ? '—' : Math.abs(n) < 0.005 ? 'Justa' : `<span style="color:var(--${n < 0 ? 'dn' : 'wn'})">${n < 0 ? 'Falta' : 'Sobra'} ${pesos(Math.abs(n))}</span>`;
+const tramos = (l, max) => l.slice().sort().reduce((a, d) => { const u = a[a.length - 1];   // días seguidos, de a pocos por pedido
+  if (u && masDias(u[1], 1) === d && masDias(u[0], max - 1) >= d) u[1] = d; else a.push([d, d]); return a; }, []);
+async function traerConc(dias, max, extra, info) {
+  const T = tramos(dias, max);
+  for (let i = 0; i < T.length; i++) { info(i + 1, T.length); const r = await api('/api/conciliacion/actualizar', { desde: T[i][0], hasta: T[i][1], ...extra }); if (!r.ok) return r.error; }
+  return '';
+}
+async function cargarConcT(forzar) {
+  const h = (PF && PF.hoy) || iso(new Date()), ped = ++CT_PED;
+  if (!$('ct-hasta').value) $('ct-hasta').value = h;
+  if (!$('ct-desde').value) $('ct-desde').value = masDias($('ct-hasta').value, -6);
+  if (!$('cb-mes').value) $('cb-mes').value = h.slice(0, 7);
+  const q = qs({ desde: $('ct-desde').value, hasta: $('ct-hasta').value });
+  $('ct-msg').innerHTML = ''; if (!CT) $('ct-res').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  if (forzar !== true) cargarConcB();
+  let j = await api('/api/conciliacion' + q); if (ped !== CT_PED) return;
+  if (!j.ok) { CT = null; $('ct-res').innerHTML = ''; return $('ct-msg').innerHTML = `<div class="msg err">${esc(j.error)}</div>`; }
+  CT = j; pintarConcT();
+  const dias = forzar === true ? [...new Set(j.turnos.map(t => t.fecha))] : j.refrescar;
+  if (!dias.length) return;
+  const err = await traerConc(dias, 3, {}, (i, n) => { if (ped === CT_PED) $('ct-msg').innerHTML = `<div class="msg inf"><span class="spin"></span> Trayendo los totales de DATAPOS${n > 1 ? ` (${i} de ${n})` : ''}…</div>`; });
+  if (ped !== CT_PED) return;
+  $('ct-msg').innerHTML = err ? `<div class="msg err">No se pudo actualizar desde DATAPOS: ${esc(err)}. Se muestran los últimos totales guardados.</div>` : '';
+  j = await api('/api/conciliacion' + q); if (ped === CT_PED && j.ok) { CT = j; pintarConcT(); }
+}
+['ct-desde', 'ct-hasta'].forEach(i => $(i).onchange = () => cargarConcT());
+$('ct-ver').onchange = () => CT && pintarConcT(); $('ct-act').onclick = () => cargarConcT(true);
+// dos turnos seguidos con la misma diferencia y signo contrario: una venta del cambio de turno
+function compensa(t) { const tol = +CT.tolerancia || 500, L = CT.turnos, i = L.indexOf(t);
+  const o = [L[i - 1], L[i + 1]].find(x => x && x.estado === 'diferencia' && Math.abs(+x.diferencia + +t.diferencia) <= tol);
+  return o ? `Se compensa con el Turno ${o.n} del ${fdia(o.fecha)}: parece una venta del cambio de turno.` : ''; }
+// ventas que DATAPOS manda sin hora: si la planilla declara de más justo eso, la diferencia es de esas ventas y no del playero
+function porSinHora(t) { const tol = +CT.tolerancia || 500, d = CT.dias.find(x => x.fecha === t.fecha), sh = d ? +d.sin_hora : 0; if (!(sh > 0 && +t.diferencia > 0)) return '';
+  const dia = CT.turnos.filter(x => x.fecha === t.fecha && x.estado === 'diferencia' && +x.diferencia > 0).reduce((a, x) => a + +x.diferencia, 0);
+  return Math.abs(sh - t.diferencia) <= tol || Math.abs(sh - dia) <= tol ? `Ese día DATAPOS informó ${pesos(sh)} en ventas sin hora, que explican esta diferencia. Miralas en "Ver operaciones" antes de corregir al playero.` : ''; }
+function pintarConcT() {
+  const sum = (l, k) => l.reduce((a, t) => a + (+t[k] || 0), 0), solo = $('ct-ver').value;
+  const comp = CT.turnos.filter(t => t.planilla != null && t.datapos != null && t.estado !== 'sin_hora'), dif = CT.turnos.filter(t => t.estado === 'diferencia');
+  const falta = CT.turnos.filter(t => t.estado === 'sin_planilla').length;
+  badgeConc(dif.length);
+  let h = `<div class="ctrl">
+    <div><small>Tarjetas según planillas</small><b>${pesos(sum(comp, 'planilla'))}</b></div>
+    <div><small>Tarjetas según DATAPOS (mismos turnos)</small><b>${pesos(sum(comp, 'datapos'))}</b></div>
+    <div class="${dif.length ? 'dn' : 'ok'}"><small>Turnos con diferencia</small><b>${dif.length} de ${comp.length}</b></div>
+    <div><small>Caja según planillas</small><b>${caja(sum(comp, 'caja'))}</b></div>
+    <div><small>Caja real${dif.length ? ' (si vale DATAPOS)' : ''}</small><b>${caja(sum(comp, 'caja_real'))}</b></div></div>`;
+  if (falta) h += `<div class="msg wa">Falta${falta > 1 ? 'n' : ''} <b>${falta}</b> planilla${falta > 1 ? 's' : ''} en el período. Subí el PDF en Cierre de turno para poder compararla${falta > 1 ? 's' : ''}.</div>`;
+  const ver = CT.turnos.filter(t => !solo || t.estado === solo);
+  if (!ver.length) h += `<p class="mu">${solo ? 'No hay turnos con diferencia en el período.' : 'No hay turnos terminados en el período.'}</p>`;
+  else {
+    h += `<div class="tbl tconc"><table><thead><tr><th>Turno</th><th class="r">Planilla</th><th class="r">DATAPOS</th><th class="r">Diferencia</th><th class="r">Caja planilla</th><th class="r">Caja real</th><th>Estado</th></tr></thead><tbody>`;
+    let f = '';
+    for (const t of ver) {
+      if (t.fecha !== f) { f = t.fecha; h += filaDia(f); }
+      const [cl, nom] = CT_EST[t.estado], sinCaja = t.planilla == null;
+      h += `<tr><td><b>T${t.n}</b> ${CT_TURNO[t.n]} <small class="mu">${t.desde.slice(11, 16)} a ${t.hasta.slice(11, 16)}</small>${t.responsable || t.numero_cierre ? `<br><small class="mu">${t.numero_cierre ? 'N° ' + esc(t.numero_cierre) + ' ' : ''}${esc(t.responsable || '')}</small>` : ''}</td>
+       <td class="r">${pesos(t.planilla)}</td><td class="r">${pesos(t.datapos)}</td><td class="r">${t.diferencia == null || t.estado === 'sin_hora' ? '—' : pesos(t.diferencia)}</td>
+       <td class="r">${sinCaja ? '—' : caja(t.caja)}</td><td class="r">${sinCaja || t.datapos == null || t.estado === 'sin_hora' ? '—' : `<b>${caja(t.caja_real)}</b>`}</td>
+       <td><span class="pill ${cl}">${nom}</span>${t.cambio_despues ? ' <span class="pill wa" title="La planilla o DATAPOS cambiaron después de resolverlo">Volver a mirar</span>' : ''}${t.datapos == null ? '' : `<br><button style="margin-top:4px" class="btn ${t.estado === 'diferencia' ? '' : 'sec '}sm" data-ct="${t.franja}" aria-expanded="${CT_AB === t.franja}">${CT_AB === t.franja ? 'Cerrar' : t.estado === 'diferencia' ? 'Revisar' : 'Ver'}</button>`}</td></tr>`;
+      if (CT_AB === t.franja && t.datapos != null) h += `<tr><td colspan="7" style="background:#fafafc;white-space:normal">${detalleConc(t)}</td></tr>`;
+    }
+    h += '</tbody></table></div>';
+  }
+  $('ct-res').innerHTML = h + `<p class="mu" style="font-size:11.5px">Se guardan sólo los totales; las operaciones se consultan en DATAPOS. Hasta ${pesos(+CT.tolerancia)} de diferencia se toma como conciliado.</p>`;
+  $('ct-res').querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { CT_AB = CT_AB === b.dataset.ct ? null : b.dataset.ct; pintarConcT(); });
+  const t = CT.turnos.find(x => x.franja === CT_AB); if (t && $('ct-ops')) enlazarConc(t);
+}
+// extracciones de efectivo y ventas sin hora: DATAPOS no dice de qué turno son, se controlan por día
+function filaDia(f) {
+  const d = CT.dias.find(x => x.fecha === f) || {}, ext = +d.ext_planilla || 0, p = [];
+  if (ext || +d.extracciones) p.push(`Extracciones de efectivo: planilla ${pesos(ext)} · DATAPOS ${pesos(+d.extracciones || 0)}`);
+  if (+d.sin_hora) p.push(`${d.sin_hora_cant} venta${d.sin_hora_cant > 1 ? 's' : ''} sin hora por ${pesos(+d.sin_hora)}, no sumada${d.sin_hora_cant > 1 ? 's' : ''} a ningún turno`);
+  return `<tr><td colspan="7" style="background:var(--soft);white-space:normal"><b>${fdia(f)}</b>${p.length ? ` <small class="mu">· ${p.join(' · ')}</small>` : ''}</td></tr>`;
+}
+function detalleConc(t) {
+  const puede = t.cierre_id && t.estado === 'diferencia', res = t.estado === 'corregido' || t.estado === 'justificado', pista = t.estado === 'diferencia' ? porSinHora(t) || compensa(t) : '';
+  const d = +t.diferencia;
+  return `<div style="padding:6px 2px">
+   ${puede ? `<div class="msg ${d > 0 ? 'wa' : 'inf'}">La planilla declara <b>${pesos(Math.abs(d))} ${d > 0 ? 'más' : 'menos'}</b> en tarjetas que DATAPOS${t.caja == null ? '.' : `. Si vale DATAPOS, la caja del turno pasa de ${caja(t.caja)} a <b>${caja(t.caja_real)}</b>.`}${pista ? `<br>${esc(pista)}` : ''}</div>` : ''}
+   ${res ? `<div class="msg ok">Vale <b>${pesos(t.tarjetas_ok)}</b> en tarjetas. ${esc(t.nota || '')} <small>· ${esc(t.resuelto_por || '')}, ${new Date(t.resuelto_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</small></div>` : ''}
+   <div class="row" style="align-items:flex-start;gap:24px">
+    <div style="flex:1;min-width:230px"><table><thead><tr><th>DATAPOS</th><th class="r">Ventas</th><th class="r">Total</th></tr></thead><tbody>
+     ${(t.marcas || []).map(m => `<tr><td>${esc(CT_MARCA[m.marca] || m.marca)}</td><td class="r">${m.cantidad}</td><td class="r">${pesos(m.total)}</td></tr>`).join('') || '<tr><td colspan="3" class="mu">Sin ventas en ese horario</td></tr>'}
+     </tbody><tfoot><tr><td>Total</td><td class="r">${t.cantidad}</td><td class="r">${pesos(t.datapos)}</td></tr></tfoot></table></div>
+    ${t.cierre_id && t.esperado != null ? `<div style="flex:1;min-width:230px"><table><thead><tr><th>Efectivo del turno</th><th class="r">Planilla</th><th class="r">Real</th></tr></thead><tbody>
+     <tr><td>Tenía que rendir</td><td class="r">${pesos(t.esperado)}</td><td class="r">${pesos(t.rendido - t.caja_real)}</td></tr>
+     <tr><td>Rindió (tiradas + declarado)</td><td class="r">${pesos(t.rendido)}</td><td class="r">${pesos(t.rendido)}</td></tr></tbody>
+     <tfoot><tr><td>Caja</td><td class="r">${caja(t.caja)}</td><td class="r">${caja(t.caja_real)}</td></tr></tfoot></table></div>` : ''}
+   </div>
+   ${puede ? `<div class="row" style="margin-top:12px"><div class="fld"><label for="ct-imp">Total de tarjetas que vale</label><input class="num" id="ct-imp" inputmode="decimal" value="${String(t.datapos).replace('.', ',')}"></div>
+     <div class="fld" style="flex:1;min-width:200px"><label for="ct-nota">Nota</label><input id="ct-nota" maxlength="500" placeholder="Ej.: cupón cargado dos veces"></div>
+     <button class="btn" id="ct-corr">Corregir planilla</button><button class="btn sec" id="ct-just">La planilla está bien</button></div><div id="ct-err"></div>` : ''}
+   <div class="row" style="margin-top:10px"><button class="btn sec sm" id="ct-ops">Ver operaciones</button>${res ? '<button class="btn dn sm" id="ct-reab">Reabrir</button>' : ''}</div><div id="ct-det"></div></div>`;
+}
+function enlazarConc(t) {
+  const hacer = async (c, ok) => { const j = await api('/api/conciliacion', c); if (!j.ok) return $('ct-err') ? $('ct-err').innerHTML = `<div class="msg err">${esc(j.error)}</div>` : toast(j.error);
+    toast(ok); CT_AB = null; cargarConcT(); };
+  if ($('ct-corr')) $('ct-corr').onclick = () => { const v = num($('ct-imp').value); if (v == null) return $('ct-err').innerHTML = '<div class="msg err">Escribí el total de tarjetas.</div>';
+    hacer({ corregir: { cierre_id: t.cierre_id, tarjetas: v, nota: $('ct-nota').value } }, 'Planilla corregida'); };
+  if ($('ct-just')) $('ct-just').onclick = () => hacer({ justificar: { cierre_id: t.cierre_id, nota: $('ct-nota').value } }, 'Queda la planilla');
+  if ($('ct-reab')) $('ct-reab').onclick = () => hacer({ reabrir: t.cierre_id }, 'Turno reabierto');
+  $('ct-ops').onclick = async () => {
+    const D = $('ct-det'); D.innerHTML = '<p class="mu"><span class="spin"></span> Consultando DATAPOS…</p>';
+    const j = await api('/api/conciliacion/operaciones' + qs({ franja: t.franja })); if (!D.isConnected) return;
+    if (!j.ok) return D.innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+    const tabla = (l, hora) => `<div class="list"><table><thead><tr><th>${hora ? 'Hora' : 'Día'}</th><th>Procesadora</th><th>Tarjeta o billetera</th><th>Lote</th><th>Cupón</th><th class="r">Importe</th></tr></thead><tbody>${l.map(o =>
+      `<tr><td>${hora ? o.fecha.slice(11, 16) : fdia(o.fecha)}</td><td>${esc(CT_MARCA[o.marca] || o.marca)}</td><td>${o.extraccion ? 'Posible extracción de efectivo · ' : ''}${esc(o.tarjeta)}${o.tarj ? ' ' + esc(o.tarj) : ''}${o.billetera ? ` <small class="mu">${esc(o.billetera)}</small>` : ''}</td><td>${esc(o.lote)}</td><td>${esc(o.comprobante)}</td><td class="r">${pesos(o.importe)}</td></tr>`).join('')}</tbody></table></div>`;
+    D.innerHTML = `<h3>${j.operaciones.length} operaciones del turno</h3>` + (j.operaciones.length ? tabla(j.operaciones, true) : '') + (j.sin_hora.length ? `<h3>Del mismo día, sin hora <small class="mu">pueden ser de este turno o de otro</small></h3>${tabla(j.sin_hora, false)}` : '');
+  };
+}
+function badgeConc(n) { ['n-conc', 'n-conc2'].forEach(i => { $(i).hidden = !n; $(i).textContent = n; }); }
+async function contarConcT() { const j = await api('/api/conciliacion'); if (j.ok) badgeConc(j.turnos.filter(t => t.estado === 'diferencia').length); }
+
+let CB_PED = 0;
+$('cb-mes').onchange = () => cargarConcB();
+async function cargarConcB() {
+  const m = $('cb-mes').value, ped = ++CB_PED; if (!m) return;
+  const [a, b] = m.split('-').map(Number), q = qs({ desde: m + '-01', hasta: iso(new Date(a, b, 0)) });
+  $('cb-res').innerHTML = '<p class="mu"><span class="spin"></span> Cargando…</p>';
+  let j = await api('/api/conciliacion/banco' + q), err = ''; if (ped !== CB_PED) return;
+  if (j.ok && j.refrescar.length) {
+    err = await traerConc(j.refrescar, 10, { pagos: true }, () => {}); if (ped !== CB_PED) return;
+    if (!err) j = await api('/api/conciliacion/banco' + q);
+    if (ped !== CB_PED) return;
+  }
+  if (!j.ok) return $('cb-res').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  const s = k => j.dias.reduce((t, d) => t + (+d[k] || 0), 0), S = j.sin_extracto;
+  let h = err ? `<div class="msg err">No se pudo actualizar desde DATAPOS: ${esc(err)}</div>` : '';
+  if (j.dias.length && !s('bco_tarjetas') && s('dp_tarjetas')) h += `<div class="msg wa">DATAPOS informa <b>${pesos(s('dp_tarjetas'))}</b> de liquidaciones de tarjetas acreditadas en Banco Macro y el extracto cargado no trae ninguna. Revisá si el extracto se bajó filtrado o si se acreditan en otra cuenta.</div>`;
+  if (j.dias.length) h += `<div class="tbl"><table><thead><tr><th>Día del extracto</th><th class="r">Transf. y QR · DATAPOS</th><th class="r">Transf. y QR · banco</th><th class="r">Diferencia</th><th class="r">Tarjetas · DATAPOS</th><th class="r">Tarjetas · banco</th><th class="r">Diferencia</th></tr></thead><tbody>` +
+    j.dias.map(d => `<tr><td>${fdia(d.fecha)}${d.desde && d.desde !== d.fecha ? ` <small class="mu">desde ${fdia(d.desde)}</small>` : ''}</td><td class="r">${pesos(d.dp_transf)}</td><td class="r">${pesos(d.bco_transf)}</td><td class="r">${pesos((+d.bco_transf || 0) - (+d.dp_transf || 0))}</td>
+     <td class="r">${pesos(d.dp_tarjetas)}</td><td class="r">${pesos(d.bco_tarjetas)}</td><td class="r">${pesos((+d.bco_tarjetas || 0) - (+d.dp_tarjetas || 0))}</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td>Total</td><td class="r">${pesos(s('dp_transf'))}</td><td class="r">${pesos(s('bco_transf'))}</td><td class="r">${pesos(s('bco_transf') - s('dp_transf'))}</td><td class="r">${pesos(s('dp_tarjetas'))}</td><td class="r">${pesos(s('bco_tarjetas'))}</td><td class="r">${pesos(s('bco_tarjetas') - s('dp_tarjetas'))}</td></tr></tfoot></table></div>` +
+    (s('propias') ? `<p class="mu" style="font-size:11.5px">No se cuentan ${pesos(s('propias'))} de pases redondos desde otra cuenta de la empresa (por ejemplo, Mercado Pago).</p>` : '');
+  if (S && (+S.dp_transf || +S.dp_tarjetas)) h += `<div class="msg inf">Desde el ${fdia(S.desde)} falta el extracto. DATAPOS informa ${pesos(+S.dp_transf || 0)} en transferencias y QR${+S.dp_tarjetas ? ` y ${pesos(+S.dp_tarjetas)} en tarjetas` : ''}.</div>`;
+  $('cb-res').innerHTML = h || '<p class="mu">Sin datos en el mes.</p>';
+}
+
 // ================= DATAPOS (auditor) =================
 const DP_MARCA = { PRISMA: 'Payway (tarjetas)', FIRSTDATA: 'Fiserv (tarjetas)', FISERV: 'Fiserv (transferencias y QR)', MERCADOPAGO: 'Mercado Pago', NARANJA: 'Naranja' };
 const DP_ALERTA = { descuento_alto: 'Descuento alto', ajuste: 'Ajuste', devoluciones: 'Devolución', contracargo: 'Contracargo', rechazos: 'Rechazo', ajustes: 'Ajuste' };
@@ -1556,7 +1738,7 @@ $('ob-env').onclick = async () => {
 
 // ================= PERFIL: cada usuario ve sus formularios =================
 // formulario de la base -> pestaña de la pantalla (avisos lo ven todos)
-const TAB_FORM = { cierre: ['cierre'], banco: ['banco'], stock: ['stock'], playa: ['playa'], seg: ['seg'],
+const TAB_FORM = { cierre: ['cierre'], banco: ['banco'], conc: ['conc'], stock: ['stock'], playa: ['playa'], seg: ['seg'],
   caja: ['caja', 'arqueo', 'pagos'], depositos: ['pagos'], prestamos: ['prestamos'], precios: ['precios'] };
 let PF = null, CAJA = null, COMO = sessionStorage.getItem('cpn2_como') || '';
 const opts = (l, vacio) => (vacio ? `<option value="">${esc(vacio)}</option>` : '') + l.map(x => `<option value="${x.id}">${esc(x.nombre)}</option>`).join('');
@@ -1582,6 +1764,7 @@ async function cargarPerfil() {
   ['a-resumen', 'a-grid', 'a-pend'].forEach(i => $(i).hidden = false);
   const visibles = Object.keys(TAB_FORM).filter(t => TAB_FORM[t].some(tiene)).concat('avisos', j.auditor && !j.viendo_como ? ['revision'] : []);
   if (j.auditor && !j.viendo_como) contarRevision();
+  if (tiene('conc')) contarConcT();
   document.querySelectorAll('.tab').forEach(b => b.hidden = !visibles.includes(b.dataset.tab));
   // el asistente controla cierres y extractos: sólo para quien los carga
   if (!tiene('cierre') && !tiene('banco')) {
@@ -1795,7 +1978,7 @@ $('pr-guardar').onclick = async () => {
 async function cargarAvisos() {
   const j = await api('/api/avisos' + qs({ como: COMO })); if (!j.ok) return $('av-lista').innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
   pintarBadgeAvisos(j.sin_leer);
-  const IR = { tiradas: 'caja', depositos: 'depositos', cheque: 'prestamos', precio: 'precios', arqueo: 'caja', banco: 'banco' };
+  const IR = { tiradas: 'caja', depositos: 'depositos', cheque: 'prestamos', precio: 'precios', arqueo: 'caja', banco: 'banco', conciliacion: 'conc' };
   $('av-lista').innerHTML = (!j.calculados.length && !j.avisos.length) ? '<p class="mu">No hay avisos. Todo al día.</p>' :
     j.calculados.map(a => `<div class="av-item nuevo"><cpn-i n="alerta" t></cpn-i><div><b>${esc(a.titulo)}</b><small>${esc(a.detalle || '')}</small></div>${IR[a.tipo] ? `<button class="btn sec sm" data-ir="${IR[a.tipo]}">Ver</button>` : ''}</div>`).join('') +
     j.avisos.map(a => `<div class="av-item ${a.leido ? '' : 'nuevo'}"><cpn-i n="${a.leido ? 'ok' : 'alerta'}" t></cpn-i><div><b>${esc(a.titulo)}</b><small>${esc(a.detalle || '')}</small>

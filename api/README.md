@@ -231,3 +231,23 @@ Ahora todos cargan en `carga-ia.html`. En el sitio, `carga.html` sólo redirige 
 |---|---|---|---|
 | /api/datapos/resumen | GET | reportes o auditor | `?desde&hasta` (fecha de liquidación; por defecto el mes en curso): costo por procesadora, impuestos y retenciones, IIBB por concepto, a acreditar, calendario, alertas y última sincronización |
 | /api/datapos/sincronizar | POST | auditor | `{desde?, hasta?}` (máximo 120 días): trae de DATAPOS en el momento, sin esperar la corrida diaria |
+
+## Conciliación de tarjetas por turno (`db/22_conciliacion_tarjetas.sql` + `api/conciliacion.js`)
+
+Primer paso de todas las conciliaciones: las tarjetas de cada planilla contra las ventas de DATAPOS en ese horario. Pestaña "Conciliación de tarjetas" (formulario `conc`: Viviana y el auditor).
+- **Sólo se guardan totales**: `datapos_turnos` (por turno y procesadora), `datapos_dias` (sin hora, extracciones y transferencias netas) y `conciliacion_turnos` (lo que se resolvió).
+  Las operaciones se piden en vivo a la API y no se guardan.
+- **Turnos**: T1 22 a 06 (fecha del día en que termina), T2 06 a 14, T3 14 a 22. La ventana de cada turno sale del "Desde/Hasta" del PDF; si no está, del horario teórico.
+  Los cierres migrados de las planillas viejas (T1 mañana, T2 tarde, T3 noche) no se renombran: `cierre_franja` los ubica por su horario.
+- **Caja real** = diferencia de caja de la planilla − (tarjetas de la planilla − tarjetas reales). El cierre original no se toca.
+- **Extracciones de efectivo**: la planilla las anota aparte y Payway las informa sin hora ni terminal; se comparan por día.
+- Si más del 25 % del día vino sin hora (Payway hasta el 25/11/2026) el turno queda `sin_hora`: no se puede partir.
+- **Banco**: transferencias y QR netas de arancel (por `fecha_pago`) y liquidaciones de tarjetas contra el extracto de Macro. Los fines de semana se suman al siguiente día con extracto.
+
+| Ruta | Método | Para qué |
+|---|---|---|
+| /api/conciliacion | GET | `?desde&hasta`: turnos, totales por día y `refrescar` (días a volver a pedir) |
+| /api/conciliacion | POST | `{corregir: {cierre_id, tarjetas, nota}}` · `{justificar: {cierre_id, nota}}` · `{reabrir: cierre_id}` |
+| /api/conciliacion/actualizar | POST | `{desde, hasta, pagos?}`: suma en vivo y guarda los totales (la pantalla lo pide de a pocos días) |
+| /api/conciliacion/operaciones | GET | `?franja=AAAA-MM-DD HH:MM:SS`: detalle en vivo de un turno |
+| /api/conciliacion/banco | GET | `?desde&hasta`: DATAPOS contra el extracto, por día |
