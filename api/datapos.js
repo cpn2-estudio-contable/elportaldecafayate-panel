@@ -79,7 +79,8 @@ export const normalizar = {
 export class DataposCliente {
   constructor(env, fetchFn = fetch) {
     if (!dataposConfigurado(env)) throw new DataposError('Falta configurar la credencial de DATAPOS', 503);
-    this.env = env; this.fetch = fetchFn; this.token = null; this.llamadas = 0;
+    // en Workers, fetch llamado como método (this.fetch) da "Illegal invocation": se envuelve
+    this.env = env; this.fetch = (url, op) => fetchFn(url, op); this.token = null; this.llamadas = 0;
   }
 
   async pedirToken() {
