@@ -251,3 +251,17 @@ Primer paso de todas las conciliaciones: las tarjetas de cada planilla contra la
 | /api/conciliacion/actualizar | POST | `{desde, hasta, pagos?}`: suma en vivo y guarda los totales (la pantalla lo pide de a pocos días) |
 | /api/conciliacion/operaciones | GET | `?franja=AAAA-MM-DD HH:MM:SS`: detalle en vivo de un turno |
 | /api/conciliacion/banco | GET | `?desde&hasta`: DATAPOS contra el extracto, por día |
+
+## DDJJ Res. 1104 (`db/23_ddjj_1104.sql` + `ddjj.js` y `panel.html` del repo del sitio)
+
+Declaración mensual de precios y volúmenes ante la Secretaría de Energía. Panel "DDJJ Res 1104", debajo de Chat IA, sólo para el auditor.
+- **Sólo se guardan** el CUIT y el número de operador (`parametros_carga.ddjj_1104`). La declaración y el TXT se arman en el navegador y no se almacenan.
+- **Litros**: suma de los cierres de turno no anulados del mes. **Precio**: el del último turno del mes con ventas de ese producto, en pesos enteros; sin cierres, el último de la lista.
+  Los dos se pueden corregir en pantalla. Avisa si faltan cierres con litros o si hay un precio de lista posterior distinto.
+- **Impuestos por litro** (ICL, dióxido de carbono, tasas): se cargan cada mes. Sin impuestos = (precio − impuestos) / 1,21 con 3 decimales; IVA = la diferencia.
+- **TXT** `EXPORTAAAAMM.txt`: UTF-8, CRLF, `;`, punto decimal, volumen en m³, destino 4 "Al público". Productos: 2 súper, 19 gasoil grado 2, 21 gasoil grado 3, 3 premium.
+
+| Ruta | Método | Quién | Para qué |
+|---|---|---|---|
+| /api/ddjj1104 | GET | auditor | `?anio&mes`: configuración, litros, último precio y turnos con litros |
+| /api/ddjj1104 | POST | auditor | `{cuit, operador}` |

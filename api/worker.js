@@ -77,6 +77,9 @@ const RUTAS = {
   'GET /api/conciliacion': 'conciliacion_ver',      // ?desde&hasta: cada turno con planilla, DATAPOS, diferencia y caja real
   'POST /api/conciliacion': 'conciliacion_accion',  // {corregir:{cierre_id, tarjetas, nota}} | {justificar:{cierre_id, nota}} | {reabrir: cierre_id}
   'GET /api/conciliacion/banco': 'conciliacion_banco', // ?desde&hasta: lo que DATAPOS informa como acreditado contra el extracto, por día
+  // DDJJ Res. 1104 (db/23_ddjj_1104.sql): precios y volúmenes del mes; el TXT lo arma ddjj.js en el navegador y no se guarda
+  'GET /api/ddjj1104': 'ddjj1104_ver',              // auditor: ?anio&mes -> CUIT, operador, litros y último precio por producto
+  'POST /api/ddjj1104': 'ddjj1104_guardar',         // auditor: {cuit, operador}
   'GET /api/datapos/resumen': 'datapos_resumen',    // ?desde&hasta (fechas de liquidación; por defecto el mes en curso)
 };
 const RUTAS_GRANDES = new Set(['POST /api/cierre/confirmar', 'POST /api/banco/confirmar', 'POST /api/banco/movimientos']);   // admiten hasta 80 KB
